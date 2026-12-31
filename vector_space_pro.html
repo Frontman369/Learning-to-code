@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Professional Vector Space Tool</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #121212; color: #eee; }
+    header { padding: 20px; background: #1e1e1e; text-align: center; font-size: 1.5em; }
+    main { display: flex; padding: 20px; gap: 20px; }
+    .panel { flex: 1; background: #1e1e1e; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+    input { margin: 5px; width: 60px; background: #222; border: 1px solid #444; color: #eee; border-radius: 6px; padding: 4px; }
+    button { margin: 10px 0; padding: 6px 12px; border: none; border-radius: 6px; background: #2979ff; color: white; cursor: pointer; }
+    button:hover { background: #5393ff; }
+    .output { margin-top: 20px; font-family: monospace; }
+    #plot { width: 100%; height: 400px; background: #000; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <header>Vector Space — Professional Standalone Tool</header>
+  <main>
+    <div class="panel">
+      <h3>Input Vectors</h3>
+      <label>Dimensions: <input id="dims" type="number" min="2" max="5" value="2" onchange="updateInputs()"></label>
+      <div id="inputs"></div>
+      <button onclick="calculate()">Recalculate</button>
+      <div class="output" id="output"></div>
+    </div>
+    <div class="panel">
+      <h3>Visualization (2D only)</h3>
+      <svg id="plot"></svg>
+    </div>
+  </main>
+
+  <script>
+    class Vector {
+      constructor(coords) { this.coords = coords; }
+      __repr__() { return `Vector(${this.coords.join(', ')})`; }
+      __add__(other) { return new Vector(this.coords.map((c,i) => c + other.coords[i])); }
+      __sub__(other) { return new Vector(this.coords.map((c,i) => c - other.coords[i])); }
+      __mul__(other) {
+        if (typeof other === "number") return new Vector(this.coords.map(c => c*other));
+        if (other instanceof Vector) return this.dot(other);
+      }
+      dot(other) { return this.coords.reduce((s,c,i) => s + c*other.coords[i], 0); }
+      norm() { return Math.sqrt(this.coords.reduce((s,c) => s + c*c, 0)); }
+      toString() { return `(${this.coords.join(', ')})`; }
+    }
+
+    function updateInputs() {
+      const dims = parseInt(document.getElementById("dims").value);
+      const inputsDiv = document.getElementById("inputs");
+      inputsDiv.innerHTML = "";
+      [1,2].forEach(v => {
+        let row = document.createElement("div");
+        row.innerHTML = `v${v}: `;
+        for (let i=0;i<dims;i++) {
+          let inp = document.createElement("input");
+          inp.type = "number";
+          inp.value = Math.round(Math.random()*4+1);
+          inp.id = `v${v}_${i}`;
+          row.appendChild(inp);
+        }
+        inputsDiv.appendChild(row);
+      });
+    }
+
+    function calculate() {
+      const dims = parseInt(document.getElementById("dims").value);
+      const v1 = new Vector([...Array(dims)].map((_,i)=>parseFloat(document.getElementById(`v1_${i}`).value)));
+      const v2 = new Vector([...Array(dims)].map((_,i)=>parseFloat(document.getElementById(`v2_${i}`).value)));
+      const sum = v1.__add__(v2);
+      const diff = v1.__sub__(v2);
+      const dot = v1.dot(v2);
+      const v1n = v1.norm();
+      const v2n = v2.norm();
+      let out = "";
+      out += `v1 = ${v1.__repr__()}<br>`;
+      out += `v2 = ${v2.__repr__()}<br>`;
+      out += `v1 + v2 = ${sum.toString()}<br>`;
+      out += `v1 - v2 = ${diff.toString()}<br>`;
+      out += `v1 • v2 = ${dot.toFixed(4)}<br>`;
+      out += `‖v1‖ = ${v1n.toFixed(4)}, ‖v2‖ = ${v2n.toFixed(4)}<br>`;
+      document.getElementById("output").innerHTML = out;
+      plotVectors(v1, v2, sum);
+    }
+
+    function plotVectors(v1,v2,sum) {
+      const svg = d3.select("#plot");
+      const width = svg.node().clientWidth;
+      const height = svg.node().clientHeight;
+      svg.selectAll("*").remove();
+      if (v1.coords.length !== 2) {
+        svg.append("text").attr("x",20).attr("y",40).attr("fill","white")
+          .text("Visualization only works for 2D vectors");
+        return;
+      }
+      const scale = 40;
+      const origin = {x: width/2, y: height/2};
+      const drawVector = (vec,color,label) => {
+        svg.append("line")
+          .attr("x1",origin.x).attr("y1",origin.y)
+          .attr("x2",origin.x+vec.coords[0]*scale)
+          .attr("y2",origin.y-vec.coords[1]*scale)
+          .attr("stroke",color).attr("stroke-width",3).attr("marker-end","url(#arrow)");
+        svg.append("text").attr("x",origin.x+vec.coords[0]*scale+5)
+          .attr("y",origin.y-vec.coords[1]*scale)
+          .attr("fill",color).text(label);
+      };
+      svg.append("defs").append("marker")
+        .attr("id","arrow").attr("viewBox","0 0 10 10").attr("refX",5).attr("refY",5)
+        .attr("markerWidth",6).attr("markerHeight",6).attr("orient","auto-start-reverse")
+        .append("path").attr("d","M 0 0 L 10 5 L 0 10 z").attr("fill","white");
+      drawVector(v1,"#ff5252","v1");
+      drawVector(v2,"#40c4ff","v2");
+      drawVector(sum,"#69f0ae","v1+v2");
+    }
+
+    updateInputs();
+    calculate();
+  </script>
+</body>
+</html>

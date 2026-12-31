@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ultra Tetris — HTML5 Canvas</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#0f1730; --ink:#eaf2ff; --muted:#9fb6cc; --accent:#7dd3fc;
+    --grid1:#081428; --grid2:#0a1a34; --shadow:rgba(0,0,0,.55);
+    --tile-shadow: rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:radial-gradient(1200px 800px at 25% 10%, #0d1933 0%, #0c1225 45%, #080e1c 100%);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Arial}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:18px}
+  .frame{display:grid;grid-template-columns:minmax(300px, min(68vw, 420px)) 280px;gap:18px;align-items:start}
+  @media (max-width: 860px){.frame{grid-template-columns:1fr;}}
+
+  .panel{background:linear-gradient(180deg,var(--panel),#0b1630);box-shadow:0 10px 26px var(--shadow);border-radius:14px;padding:14px;backdrop-filter: blur(4px);}
+  h1{margin:0 0 6px 0;font-size:18px;letter-spacing:.4px}
+  .sub{margin:0;color:var(--muted);font-size:12px}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .stat{background:linear-gradient(180deg,#0b1835,#0a1430);border:1px solid rgba(255,255,255,.05);padding:10px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .stat .k{font-size:11px;color:var(--muted)}
+  .stat .v{font-size:20px;font-weight:700;letter-spacing:.4px}
+
+  .nextHold{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .box{display:flex;flex-direction:column;gap:6px}
+  .box .k{font-size:11px;color:var(--muted)}
+  .slot{background:linear-gradient(180deg,#0b1835,#0a1430);border:1px solid rgba(255,255,255,.05);border-radius:10px;padding:8px;display:flex;gap:6px;align-items:center;justify-content:center;min-height:84px}
+
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .btn{padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:transparent;color:var(--accent);font-weight:600;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+  .btn:active{transform:translateY(1px)}
+  .hint{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.4}
+
+  .mobile{display:none}
+  @media (max-width: 860px){
+    .mobile{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+    .mkey{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.06);background:linear-gradient(180deg,#0c1a39,#0a1733);text-align:center;font-weight:700}
+  }
+
+  canvas#board{width:100%;height:auto;aspect-ratio: 10 / 20;border-radius:14px;box-shadow:0 14px 40px var(--shadow);background:
+    linear-gradient(180deg,var(--grid2),var(--grid1))}
+  .over{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,9,18,.6);backdrop-filter: blur(2px);border-radius:14px}
+  .over.show{display:flex}
+  .modal{background:linear-gradient(180deg,#0e1f45,#0a1735);padding:18px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.06);box-shadow:0 14px 40px rgba(0,0,0,.6);min-width:260px;text-align:center}
+  .modal h2{margin:4px 0 8px 0}
+
+  .tog{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+  .tog input{transform:scale(1.1)}
+
+  .footer{margin-top:8px;font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="frame">
+      <div style="position:relative">
+        <canvas id="board" width="300" height="600"></canvas>
+        <div class="over" id="overlay">
+          <div class="modal">
+            <h2 id="overlayTitle">Paused</h2>
+            <div class="hint" id="overlayHint">Press Resume to continue</div>
+            <div style="margin-top:10px;display:flex;gap:8px;justify-content:center">
+              <button class="btn" id="resumeBtn">Resume</button>
+              <button class="btn" id="restartBtn">Restart</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h1>Ultra Tetris</h1>
+        <p class="sub">Modern, smooth, and fully playable. Arrow keys to move, Z/X rotate, C hold, Space hard drop, P pause.</p>
+
+        <div class="stats">
+          <div class="stat"><div class="k">Score</div><div class="v" id="score">0</div></div>
+          <div class="stat"><div class="k">High</div><div class="v" id="high">0</div></div>
+          <div class="stat"><div class="k">Level</div><div class="v" id="level">1</div></div>
+          <div class="stat"><div class="k">Lines</div><div class="v" id="lines">0</div></div>
+        </div>
+
+        <div class="nextHold">
+          <div class="box">
+            <div class="k">Hold (C)</div>
+            <div class="slot"><canvas id="hold" width="96" height="96"></canvas></div>
+          </div>
+          <div class="box">
+            <div class="k">Next</div>
+            <div class="slot" style="gap:6px;justify-content:flex-start"><canvas id="next1" width="96" height="96"></canvas><canvas id="next2" width="72" height="72"></canvas><canvas id="next3" width="72" height="72"></canvas></div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="pauseBtn">Pause (P)</button>
+          <button class="btn" id="newBtn">New Game (R)</button>
+          <button class="btn" id="muteBtn">Sound: On</button>
+          <button class="btn" id="colorBtn">Palette: Default</button>
+        </div>
+
+        <div class="hint">
+          Keys: ←/→ move • ↓ soft drop • Space hard drop • Z/X rotate • C hold • P pause • R restart
+          <br/>Mobile: use on‑screen controls below.
+        </div>
+
+        <div class="mobile" id="mobileKeys">
+          <div class="mkey" data-act="left">←</div>
+          <div class="mkey" data-act="rotateL">⟲</div>
+          <div class="mkey" data-act="rotateR">⟳</div>
+          <div class="mkey" data-act="right">→</div>
+          <div class="mkey" data-act="soft">↓</div>
+          <div class="mkey" data-act="hard">⤓</div>
+          <div class="mkey" data-act="hold">HOLD</div>
+          <div class="mkey" data-act="pause">⏸</div>
+        </div>
+
+        <div class="footer">No libraries. Everything runs locally. Your best run persists.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ------------ Constants / Types ------------
+  const COLS = 10, ROWS = 22; // 20 visible + 2 hidden top rows
+  const VISIBLE_ROWS = 20;    // for rendering (skip top 2)
+  const CELL = 30;            // logical size (we scale to DPR below)
+
+  // Piece shapes per rotation (0, R, 2, L). Using matrices of 0/1 (no center marker).
+  const SHAPES = {
+    I: [
+      [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+      [[0,0,1,0],[0,0,1,0],[0,0,1,0],[0,0,1,0]],
+      [[0,0,0,0],[0,0,0,0],[1,1,1,1],[0,0,0,0]],
+      [[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0]]
+    ],
+    J: [
+      [[1,0,0],[1,1,1],[0,0,0]],
+      [[0,1,1],[0,1,0],[0,1,0]],
+      [[0,0,0],[1,1,1],[0,0,1]],
+      [[0,1,0],[0,1,0],[1,1,0]]
+    ],
+    L: [
+      [[0,0,1],[1,1,1],[0,0,0]],
+      [[0,1,0],[0,1,0],[0,1,1]],
+      [[0,0,0],[1,1,1],[1,0,0]],
+      [[1,1,0],[0,1,0],[0,1,0]]
+    ],
+    O: [
+      [[1,1],[1,1]],
+      [[1,1],[1,1]],
+      [[1,1],[1,1]],
+      [[1,1],[1,1]]
+    ],
+    S: [
+      [[0,1,1],[1,1,0],[0,0,0]],
+      [[0,1,0],[0,1,1],[0,0,1]],
+      [[0,0,0],[0,1,1],[1,1,0]],
+      [[1,0,0],[1,1,0],[0,1,0]]
+    ],
+    T: [
+      [[0,1,0],[1,1,1],[0,0,0]],
+      [[0,1,0],[0,1,1],[0,1,0]],
+      [[0,0,0],[1,1,1],[0,1,0]],
+      [[0,1,0],[1,1,0],[0,1,0]]
+    ],
+    Z: [
+      [[1,1,0],[0,1,1],[0,0,0]],
+      [[0,0,1],[0,1,1],[0,1,0]],
+      [[0,0,0],[1,1,0],[0,1,1]],
+      [[0,1,0],[1,1,0],[1,0,0]]
+    ]
+  };
+
+  // SRS kick tables (JLSTZ) and I different; O no kicks. Format: [from][to] -> offsets
+  const JLSTZ_KICKS = {
+    0: {1:[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]], 3:[[0,0],[1,0],[1,1],[0,-2],[1,-2]]},
+    1: {2:[[0,0],[1,0],[1,-1],[0,2],[1,2]], 0:[[0,0],[1,0],[1,-1],[0,2],[1,2]]},
+    2: {3:[[0,0],[1,0],[1,1],[0,-2],[1,-2]], 1:[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]]},
+    3: {0:[[0,0],[-1,0],[-1,-1],[0,2],[-1,2]], 2:[[0,0],[-1,0],[-1,-1],[0,2],[-1,2]]}
+  };
+  const I_KICKS = {
+    0: {1:[[0,0],[-2,0],[1,0],[-2,-1],[1,2]], 3:[[0,0],[-1,0],[2,0],[-1,2],[2,-1]]},
+    1: {2:[[0,0],[-1,0],[2,0],[-1,2],[2,-1]], 0:[[0,0],[2,0],[-1,0],[2,1],[-1,-2]]},
+    2: {3:[[0,0],[2,0],[-1,0],[2,1],[-1,-2]], 1:[[0,0],[1,0],[-2,0],[1,-2],[-2,1]]},
+    3: {0:[[0,0],[1,0],[-2,0],[1,-2],[-2,1]], 2:[[0,0],[-2,0],[1,0],[-2,-1],[1,2]]}
+  };
+
+  const COLORS_DEFAULT = {
+    I:'#00e5ff', J:'#3b82f6', L:'#f97316', O:'#fde047', S:'#22c55e', T:'#a855f7', Z:'#ef4444', ghost:'rgba(255,255,255,.10)'
+  };
+  const COLORS_COLORBLIND = {
+    I:'#2dd4bf', J:'#60a5fa', L:'#fb923c', O:'#eab308', S:'#4ade80', T:'#c084fc', Z:'#f87171', ghost:'rgba(255,255,255,.12)'
+  };
+
+  // Gravity (ms per cell) by level (cap after 15)
+  const GRAVITY = [
+    800, 716, 633, 550, 466, 383, 300, 216, 166, 133, 116, 100, 83, 66, 50
+  ];
+  const LOCK_DELAY_MS = 500; // time allowed before locking once landed
+  const DAS = 150;           // delayed auto shift
+  const ARR = 33;            // auto repeat rate
+
+  // ------------ State ------------
+  const state = {
+    board: Array.from({length: ROWS}, () => Array(COLS).fill(0)),
+    cur: null, // {type, x, y, r}
+    hold: null,
+    canHold: true,
+    queue: [],
+    score: 0, lines: 0, level: 1, high: 0,
+    b2b: false, combo: -1,
+    paused: false, over: false,
+    colors: {...COLORS_DEFAULT},
+    colorblind: false,
+    sound: true,
+    lastFall: 0, // gravity timer
+    landedAt: null, // time first touched ground (for lock delay)
+    moveLeft: {down:false, dasAt:0, repAt:0},
+    moveRight: {down:false, dasAt:0, repAt:0},
+    soft: false,
+  };
+
+  // Load highs & settings
+  try {
+    state.high = parseInt(localStorage.getItem('ultra_tetris_high')||'0')||0;
+    state.sound = (localStorage.getItem('ultra_tetris_sound')||'on')==='on';
+    state.colorblind = (localStorage.getItem('ultra_tetris_cb')||'off')==='on';
+    if (state.colorblind) state.colors = {...COLORS_COLORBLIND};
+  } catch(e){}
+
+  // ------------ Canvas setup ------------
+  const board = document.getElementById('board');
+  const ctx = board.getContext('2d', { alpha:false });
+  const ratio = Math.max(1, Math.floor(window.devicePixelRatio||1));
+  const logicalW = COLS * CELL;
+  const logicalH = VISIBLE_ROWS * CELL;
+  function resizeCanvas(){
+    board.width = logicalW * ratio;
+    board.height = logicalH * ratio;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+  }
+  resizeCanvas();
+
+  // Mini canvases for hold/next
+  const holdCv = document.getElementById('hold');
+  const next1 = document.getElementById('next1');
+  const next2 = document.getElementById('next2');
+  const next3 = document.getElementById('next3');
+  for (const c of [holdCv,next1,next2,next3]){
+    const cctx = c.getContext('2d');
+    const r = Math.max(1, Math.floor(window.devicePixelRatio||1));
+    c.width *= r; c.height *= r; cctx.setTransform(r,0,0,r,0,0);
+  }
+
+  // ------------ Utility helpers ------------
+  const rand = (n)=> Math.floor(Math.random()*n);
+
+  function bag7(){
+    const bag = ['I','J','L','O','S','T','Z'];
+    for(let i=bag.length-1;i>0;i--){ const j=rand(i+1); [bag[i],bag[j]]=[bag[j],bag[i]]; }
+    return bag;
+  }
+
+  function ensureQueue(){
+    while(state.queue.length < 5){
+      state.queue.push(...bag7());
+    }
+  }
+
+  function spawn(){
+    ensureQueue();
+    const type = state.queue.shift();
+    const shape = SHAPES[type][0];
+    const x = Math.floor((COLS - shape[0].length)/2);
+    const y = 0; // will render starting from row 0 (hidden rows at top)
+    state.cur = {type, x, y: -2, r:0}; // spawn two rows above visible
+    state.canHold = true;
+    state.landedAt = null;
+    if (!valid(state.cur.x, state.cur.y, state.cur.type, state.cur.r)) {
+      state.over = true;
+    }
+  }
+
+  function clone(obj){ return JSON.parse(JSON.stringify(obj)); }
+
+  function shapeOf(t,r){ return SHAPES[t][((r%4)+4)%4]; }
+
+  function valid(nx, ny, t, r){
+    const s = shapeOf(t,r);
+    for(let y=0;y<s.length;y++){
+      for(let x=0;x<s[y].length;x++){
+        if(!s[y][x]) continue;
+        const bx = nx + x;
+        const by = ny + y;
+        if (bx < 0 || bx >= COLS || by >= ROWS) return false;
+        if (by >= 0 && state.board[by][bx]) return false;
+      }
+    }
+    return true;
+  }
+
+  function lock(){
+    const {type,x,y,r} = state.cur;
+    const s = shapeOf(type,r);
+    for(let yy=0; yy<s.length; yy++){
+      for(let xx=0; xx<s[yy].length; xx++){
+        if(!s[yy][xx]) continue;
+        const ry = y+yy, rx = x+xx;
+        if (ry >= 0 && ry < ROWS && rx>=0 && rx<COLS) state.board[ry][rx] = type;
+      }
+    }
+    const cleared = clearLines();
+    const tspin = false; // (advanced; omitted for brevity)
+    scoreFor(cleared, tspin);
+    spawn();
+  }
+
+  function clearLines(){
+    let cleared = 0;
+    outer: for(let r=ROWS-1; r>=0; r--){
+      for(let c=0; c<COLS; c++) if(!state.board[r][c]) continue outer;
+      // full
+      state.board.splice(r,1);
+      state.board.unshift(Array(COLS).fill(0));
+      cleared++; r++;
+    }
+    return cleared;
+  }
+
+  function scoreFor(cleared, tspin){
+    // Guideline-ish scoring
+    const base = [0,100,300,500,800];
+    if (cleared>0){
+      // combo
+      state.combo = Math.max(0, state.combo+1);
+      let pts = base[cleared] || (cleared*200);
+      // back-to-back for Tetris
+      const wasB2B = state.b2b;
+      const isB2BEvent = cleared===4 || tspin;
+      if (isB2BEvent){
+        pts = Math.floor(pts * (state.b2b ? 1.5 : 1));
+        state.b2b = true;
+      } else {
+        state.b2b = false;
+      }
+      pts += state.combo * 50;
+      // soft/hard drop bonuses applied separately during input
+      state.score += pts;
+      state.lines += cleared;
+      const newLevel = Math.floor(state.lines/10)+1;
+      state.level = Math.min(15, newLevel);
+    } else {
+      state.combo = -1;
+    }
+    // update high
+    if (state.score > state.high){
+      state.high = state.score;
+      try { localStorage.setItem('ultra_tetris_high', String(state.high)); } catch(e){}
+    }
+    uiSync();
+  }
+
+  // ------------ Movement & Rotation (with SRS) ------------
+  function tryRotate(dir){
+    const cur = clone(state.cur);
+    cur.r = ((cur.r + dir) % 4 + 4) % 4;
+    const kicks = cur.type==='I' ? I_KICKS : (cur.type==='O' ? null : JLSTZ_KICKS);
+    if (!kicks){ // O piece stays in place
+      if (valid(cur.x,cur.y,cur.type,cur.r)) { state.cur = cur; state.landedAt = touching() ? performance.now() : null; }
+      return;
+    }
+    const from = state.cur.r, to = cur.r;
+    const table = kicks[from]?.[to] || [[0,0]];
+    for(const [dx,dy] of table){
+      if (valid(state.cur.x+dx, state.cur.y+dy, cur.type, cur.r)){
+        state.cur.x += dx; state.cur.y += dy; state.cur.r = cur.r;
+        state.landedAt = touching() ? performance.now() : null;
+        return;
+      }
+    }
+  }
+
+  function move(dx){
+    if (valid(state.cur.x+dx, state.cur.y, state.cur.type, state.cur.r)){
+      state.cur.x += dx; state.landedAt = touching() ? performance.now() : null;
+    }
+  }
+
+  function softStep(){
+    // returns true if placed
+    if (valid(state.cur.x, state.cur.y+1, state.cur.type, state.cur.r)){
+      state.cur.y += 1; return false;
+    } else {
+      return true;
+    }
+  }
+
+  function hardDrop(){
+    let cells = 0;
+    while(valid(state.cur.x, state.cur.y+1, state.cur.type, state.cur.r)){
+      state.cur.y++; cells++;
+    }
+    if (cells>0) state.score += cells*2;
+    lock();
+    uiSync();
+  }
+
+  function touching(){
+    return !valid(state.cur.x, state.cur.y+1, state.cur.type, state.cur.r);
+  }
+
+  function hold(){
+    if (!state.canHold) return;
+    const tmp = state.hold;
+    state.hold = { type: state.cur.type };
+    if (tmp){
+      state.cur = { type: tmp.type, x:0,y:0,r:0 }; // spawn below
+      const shape = shapeOf(state.cur.type,0);
+      state.cur.x = Math.floor((COLS - shape[0].length)/2);
+      state.cur.y = -2;
+    } else {
+      spawn();
+    }
+    state.canHold = false; state.landedAt = null;
+  }
+
+  // ------------ Input handling (keyboard + DAS/ARR) ------------
+  const Keys = {
+    Left: ['ArrowLeft','a','A'], Right:['ArrowRight','d','D'], Down:['ArrowDown','s','S'],
+    RotL:['z','Z'], RotR:['x','X','ArrowUp','w','W'], Hold:['c','C','Shift'],
+    Hard:[' ','Spacebar'], Pause:['p','P'], Restart:['r','R']
+  };
+  const downSet = new Set();
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) e.preventDefault();
+    const k = e.key;
+    downSet.add(k);
+    if (Keys.Pause.includes(k)) return togglePause();
+    if (state.paused || state.over) return;
+
+    if (Keys.Left.includes(k)){ pressLR(-1); }
+    else if (Keys.Right.includes(k)){ pressLR(1); }
+    else if (Keys.Down.includes(k)){ state.soft = true; }
+    else if (Keys.RotL.includes(k)){ tryRotate(-1); }
+    else if (Keys.RotR.includes(k)){ tryRotate(+1); }
+    else if (Keys.Hard.includes(k)){ e.preventDefault(); hardDrop(); }
+    else if (Keys.Hold.includes(k)){ hold(); }
+    else if (Keys.Restart.includes(k)){ newGame(); }
+  }, {passive:false});
+
+  window.addEventListener('keyup', (e) => {
+    downSet.delete(e.key);
+    if (Keys.Down.includes(e.key)) state.soft = false;
+    if (Keys.Left.includes(e.key)) releaseLR(-1);
+    if (Keys.Right.includes(e.key)) releaseLR(1);
+  });
+
+  function pressLR(dir){
+    const target = dir<0 ? state.moveLeft : state.moveRight;
+    const other = dir<0 ? state.moveRight : state.moveLeft;
+    target.down = true; target.dasAt = performance.now() + DAS; target.repAt = 0; // immediate move then DAS
+    other.down = false; // one side at a time like Guideline
+    move(dir);
+  }
+  function releaseLR(dir){
+    const target = dir<0 ? state.moveLeft : state.moveRight;
+    target.down = false; target.dasAt = 0; target.repAt = 0;
+  }
+
+  // ------------ Rendering ------------
+  function draw(){
+    // background
+    ctx.fillStyle = '#071225';
+    ctx.fillRect(0,0, logicalW, logicalH);
+
+    // draw board cells (skip top 2 rows)
+    for(let r=2; r<ROWS; r++){
+      for(let c=0; c<COLS; c++){
+        const t = state.board[r][c];
+        if (t) tile(c, r-2, state.colors[t]);
+        else emptyCell(c, r-2);
+      }
+    }
+
+    // ghost
+    if (state.cur){
+      let gy = state.cur.y;
+      while(valid(state.cur.x, gy+1, state.cur.type, state.cur.r)) gy++;
+      const s = shapeOf(state.cur.type, state.cur.r);
+      for(let y=0;y<s.length;y++){
+        for(let x=0;x<s[y].length;x++){
+          if(!s[y][x]) continue;
+          const rx = state.cur.x + x; const ry = gy + y;
+          if (ry >= 2) ghostCell(rx, ry-2);
+        }
+      }
+    }
+
+    // current piece
+    if (state.cur){
+      const s = shapeOf(state.cur.type, state.cur.r);
+      for(let y=0;y<s.length;y++){
+        for(let x=0;x<s[y].length;x++){
+          if(!s[y][x]) continue;
+          const rx = state.cur.x + x; const ry = state.cur.y + y;
+          if (ry >= 2) tile(rx, ry-2, state.colors[state.cur.type]);
+        }
+      }
+    }
+  }
+
+  function emptyCell(x,y){
+    const px = x*CELL, py = y*CELL;
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(px+1, py+1, CELL-2, CELL-2);
+  }
+  function ghostCell(x,y){
+    const px = x*CELL, py = y*CELL;
+    ctx.fillStyle = state.colors.ghost;
+    ctx.fillRect(px+3, py+3, CELL-6, CELL-6);
+  }
+  function tile(x,y,color){
+    const px = x*CELL, py = y*CELL;
+    // base
+    ctx.fillStyle = color;
+    ctx.fillRect(px+2, py+2, CELL-4, CELL-4);
+    // inner shine
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(px+3, py+3, CELL-6, (CELL-6)*0.35);
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(px+3, py+CELL*0.65, CELL-6, (CELL-6)*0.35);
+    // border
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1; ctx.strokeRect(px+2.5, py+2.5, CELL-5, CELL-5);
+  }
+
+  // -- Mini previews
+  function drawMini(cv, type){
+    const c = cv.getContext('2d');
+    c.clearRect(0,0,cv.width,cv.height);
+    if (!type) return;
+    const s = shapeOf(type,0);
+    // compute scale to fit
+    const w = s[0].length, h = s.length;
+    const cell = Math.min((cv.width/ (window.devicePixelRatio||1))/ (w+1), (cv.height/(window.devicePixelRatio||1))/ (h+1));
+    const offx = (cv.width/(window.devicePixelRatio||1) - w*cell)/2;
+    const offy = (cv.height/(window.devicePixelRatio||1) - h*cell)/2;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(s[y][x]){
+      c.fillStyle = state.colors[type];
+      c.fillRect(offx + x*cell + 2, offy + y*cell + 2, cell-4, cell-4);
+      c.strokeStyle = 'rgba(0,0,0,0.25)';
+      c.strokeRect(offx + x*cell + 2.5, offy + y*cell + 2.5, cell-5, cell-5);
+    }
+  }
+
+  function renderSide(){
+    drawMini(holdCv, state.hold?.type);
+    drawMini(next1, state.queue[0]);
+    drawMini(next2, state.queue[1]);
+    drawMini(next3, state.queue[2]);
+  }
+
+  function uiSync(){
+    document.getElementById('score').textContent = state.score;
+    document.getElementById('high').textContent = state.high;
+    document.getElementById('level').textContent = state.level;
+    document.getElementById('lines').textContent = state.lines;
+    document.getElementById('muteBtn').textContent = 'Sound: ' + (state.sound?'On':'Off');
+    document.getElementById('colorBtn').textContent = 'Palette: ' + (state.colorblind?'Colorblind':'Default');
+  }
+
+  // ------------ Game loop ------------
+  function step(t){
+    if (state.paused || state.over) { draw(); return requestAnimationFrame(step); }
+
+    // LR auto-shift
+    const now = t;
+    if (state.moveLeft.down){
+      if (now >= state.moveLeft.dasAt){
+        if (!state.moveLeft.repAt || now - state.moveLeft.repAt >= ARR){ move(-1); state.moveLeft.repAt = now; }
+      }
+    }
+    if (state.moveRight.down){
+      if (now >= state.moveRight.dasAt){
+        if (!state.moveRight.repAt || now - state.moveRight.repAt >= ARR){ move(+1); state.moveRight.repAt = now; }
+      }
+    }
+
+    // gravity
+    const g = state.soft ? Math.max(30, gravityMs()/6) : gravityMs();
+    if (!state.lastFall) state.lastFall = now;
+    if (now - state.lastFall >= g){
+      const placed = softStep();
+      state.lastFall = now;
+      if (state.soft) state.score += 1; // soft drop points
+      if (placed){
+        if (state.landedAt==null) state.landedAt = now; // ensure lock path
+      }
+    }
+
+    // lock delay
+    if (touching()){
+      if (state.landedAt==null) state.landedAt = now;
+      if (now - state.landedAt >= LOCK_DELAY_MS){
+        lock();
+        state.lastFall = now; // reset gravity timer after lock
+      }
+    } else {
+      state.landedAt = null;
+    }
+
+    draw();
+    renderSide();
+    requestAnimationFrame(step);
+  }
+
+  function gravityMs(){
+    return GRAVITY[Math.min(GRAVITY.length-1, state.level-1)];
+  }
+
+  // ------------ Sound (WebAudio tiny beeps) ------------
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let actx = null;
+  function ping(freq=440, dur=0.05, vol=0.05){
+    if (!state.sound) return;
+    if (!actx) actx = new AudioCtx();
+    const t = actx.currentTime;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.frequency.value = freq; o.type='triangle';
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t+0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  }
+
+  // ------------ Controls (UI) ------------
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayHint = document.getElementById('overlayHint');
+  document.getElementById('pauseBtn').addEventListener('click', togglePause);
+  document.getElementById('newBtn').addEventListener('click', newGame);
+  document.getElementById('resumeBtn').addEventListener('click', () => { if(state.paused){ togglePause(); }});
+  document.getElementById('restartBtn').addEventListener('click', newGame);
+  document.getElementById('muteBtn').addEventListener('click', () => { state.sound = !state.sound; try{localStorage.setItem('ultra_tetris_sound', state.sound?'on':'off');}catch(e){} uiSync(); });
+  document.getElementById('colorBtn').addEventListener('click', () => {
+    state.colorblind = !state.colorblind;
+    state.colors = state.colorblind ? {...COLORS_COLORBLIND} : {...COLORS_DEFAULT};
+    try{localStorage.setItem('ultra_tetris_cb', state.colorblind?'on':'off');}catch(e){}
+    draw(); renderSide(); uiSync();
+  });
+
+  // Mobile buttons
+  document.querySelectorAll('.mkey').forEach(el => {
+    el.addEventListener('click', () => {
+      const a = el.getAttribute('data-act');
+      if (a==='left') move(-1);
+      else if (a==='right') move(+1);
+      else if (a==='rotateL') tryRotate(-1);
+      else if (a==='rotateR') tryRotate(+1);
+      else if (a==='soft') { state.soft=true; setTimeout(()=>state.soft=false, 150); }
+      else if (a==='hard') hardDrop();
+      else if (a==='hold') hold();
+      else if (a==='pause') togglePause();
+    });
+  });
+
+  function togglePause(){
+    if (state.over) return;
+    state.paused = !state.paused;
+    overlay.classList.toggle('show', state.paused);
+    overlayTitle.textContent = state.paused ? 'Paused' : '';
+    overlayHint.textContent = state.paused ? 'Press Resume or P to continue' : '';
+  }
+  function newGame(){
+    // reset board & stats
+    state.board = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+    state.queue = []; ensureQueue();
+    state.cur = null; state.hold = null; state.canHold = true; state.over=false; state.paused=false;
+    state.score=0; state.lines=0; state.level=1; state.b2b=false; state.combo=-1; state.lastFall=0; state.landedAt=null;
+    overlay.classList.remove('show');
+    spawn(); uiSync(); draw(); renderSide(); ping(660,0.08,0.06);
+  }
+
+  // ------------ Boot ------------
+  uiSync(); ensureQueue(); spawn(); draw(); renderSide();
+  requestAnimationFrame(step);
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Time Calculator Scheduler</title>
+  <style>
+    body { font-family: Arial, sans-serif; background-color: #f0f0f0; padding: 20px; }
+    .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+    input, select { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+    button { padding: 10px 20px; margin-top: 10px; cursor: pointer; }
+    canvas { border: 1px solid #ccc; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Interactive Meeting Scheduler</h2>
+    <label>Start Time (12-hour format, e.g., 3:00 PM):</label>
+    <input type="text" id="startTime" placeholder="3:00 PM">
+
+    <label>Duration (hours:minutes, e.g., 2:30):</label>
+    <input type="text" id="duration" placeholder="2:30">
+
+    <label>Starting Day (optional):</label>
+    <input type="text" id="startDay" placeholder="Monday">
+
+    <button onclick="scheduleMeeting()">Calculate End Time</button>
+
+    <p id="result"></p>
+
+    <canvas id="timeline" width="500" height="100"></canvas>
+  </div>
+
+  <script>
+function add_time(start, duration, day_of_week) {
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+    let [time_part, period] = start.split(' ');
+    let [start_hour, start_minute] = time_part.split(':').map(Number);
+
+    if (period === 'PM' && start_hour !== 12) start_hour += 12;
+    if (period === 'AM' && start_hour === 12) start_hour = 0;
+
+    let [dur_hour, dur_minute] = duration.split(':').map(Number);
+
+    let end_minute = start_minute + dur_minute;
+    let extra_hour = Math.floor(end_minute / 60);
+    end_minute = end_minute % 60;
+
+    let end_hour = start_hour + dur_hour + extra_hour;
+    let days_later = Math.floor(end_hour / 24);
+    end_hour = end_hour % 24;
+
+    let display_hour, display_period;
+    if (end_hour === 0) { display_hour = 12; display_period = 'AM'; }
+    else if (end_hour < 12) { display_hour = end_hour; display_period = 'AM'; }
+    else if (end_hour === 12) { display_hour = 12; display_period = 'PM'; }
+    else { display_hour = end_hour - 12; display_period = 'PM'; }
+
+    let display_minute = String(end_minute).padStart(2, '0');
+    let new_time = `${display_hour}:${display_minute} ${display_period}`;
+
+    if (day_of_week) {
+        let day_index = days.indexOf(day_of_week.charAt(0).toUpperCase() + day_of_week.slice(1).toLowerCase());
+        let new_day_index = (day_index + days_later) % 7;
+        new_time += `, ${days[new_day_index]}`;
+    }
+
+    if (days_later === 1) new_time += ' (next day)';
+    else if (days_later > 1) new_time += ` (${days_later} days later)`;
+
+    return new_time;
+}
+
+function scheduleMeeting() {
+    let startTime = document.getElementById('startTime').value;
+    let duration = document.getElementById('duration').value;
+    let startDay = document.getElementById('startDay').value;
+
+    let result = add_time(startTime, duration, startDay);
+    document.getElementById('result').textContent = 'Meeting ends at: ' + result;
+
+    drawTimeline(startTime, duration);
+}
+
+function drawTimeline(startTime, duration) {
+    const canvas = document.getElementById('timeline');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#d0f0d0';
+    ctx.fillRect(50, 40, 400, 20); // full timeline
+
+    ctx.fillStyle = '#0077cc';
+    let [dur_hour, dur_minute] = duration.split(':').map(Number);
+    let total_hours = dur_hour + dur_minute / 60;
+    let width = Math.min(total_hours / 24 * 400, 400);
+    ctx.fillRect(50, 40, width, 20); // event duration
+
+    ctx.fillStyle = '#000';
+    ctx.fillText('Start', 45, 35);
+    ctx.fillText('End', 450, 35);
+}
+  </script>
+</body>
+</html>

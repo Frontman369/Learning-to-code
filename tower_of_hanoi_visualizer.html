@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tower of Hanoi Visualizer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      height: 100vh;
+      margin: 0;
+      background: #f0f0f0;
+    }
+    .rods {
+      display: flex;
+      justify-content: space-around;
+      width: 80%;
+      margin-top: 50px;
+    }
+    .rod {
+      width: 120px;
+      height: 300px;
+      background: #ddd;
+      position: relative;
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: center;
+      padding-bottom: 10px;
+      border-radius: 6px;
+    }
+    .disk {
+      height: 20px;
+      margin: 2px 0;
+      border-radius: 4px;
+      color: #fff;
+      text-align: center;
+      line-height: 20px;
+      font-weight: bold;
+    }
+    #controls {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <label for="numDisks">Number of Disks: </label>
+    <input type="number" id="numDisks" min="3" max="7" value="5">
+    <button onclick="startGame()">Start</button>
+  </div>
+
+  <div class="rods">
+    <div class="rod" id="A"></div>
+    <div class="rod" id="B"></div>
+    <div class="rod" id="C"></div>
+  </div>
+
+  <script>
+    let rods = { A: [], B: [], C: [] };
+    let moves = [];
+
+    function render() {
+      ['A','B','C'].forEach(r => {
+        const rodEl = document.getElementById(r);
+        rodEl.innerHTML = '';
+        rods[r].forEach(disk => {
+          const diskEl = document.createElement('div');
+          diskEl.className = 'disk';
+          diskEl.style.width = (disk * 20 + 40) + 'px';
+          diskEl.style.background = `hsl(${disk * 50}, 70%, 50%)`;
+          diskEl.textContent = disk;
+          rodEl.appendChild(diskEl);
+        });
+      });
+    }
+
+    function hanoi(n, source, auxiliary, target) {
+      if (n <= 0) return;
+      hanoi(n-1, source, target, auxiliary);
+      moves.push([source, target]);
+      hanoi(n-1, auxiliary, source, target);
+    }
+
+    function animateMoves() {
+      if (moves.length === 0) return;
+      const [from, to] = moves.shift();
+      const disk = rods[from].pop();
+      rods[to].push(disk);
+      render();
+      setTimeout(animateMoves, 500);
+    }
+
+    function startGame() {
+      const numDisks = parseInt(document.getElementById('numDisks').value);
+      rods = { A: [], B: [], C: [] };
+      for (let i = numDisks; i >= 1; i--) rods['A'].push(i);
+      moves = [];
+      hanoi(numDisks, 'A', 'B', 'C');
+      render();
+      setTimeout(animateMoves, 500);
+    }
+
+    startGame();
+  </script>
+</body>
+</html>

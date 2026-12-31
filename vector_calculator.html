@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Vector Calculator</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; }
+    input { margin: 5px; width: 60px; }
+    button { margin: 10px; padding: 5px 15px; }
+    .output { margin-top: 20px; padding: 10px; border: 1px solid #ccc; background: #f9f9f9; }
+  </style>
+</head>
+<body>
+  <h1>3D Vector Calculator</h1>
+  <div>
+    <h3>Vector v1</h3>
+    x: <input id="v1x" type="number" value="2"> 
+    y: <input id="v1y" type="number" value="3"> 
+    z: <input id="v1z" type="number" value="1">
+  </div>
+  <div>
+    <h3>Vector v2</h3>
+    x: <input id="v2x" type="number" value="0.5"> 
+    y: <input id="v2y" type="number" value="1.25"> 
+    z: <input id="v2z" type="number" value="2">
+  </div>
+  <button onclick="calculate()">Calculate</button>
+
+  <div class="output" id="output"></div>
+
+  <script>
+    class R2Vector {
+      constructor({x, y}) {
+        this.x = x;
+        this.y = y;
+      }
+      norm() {
+        return Math.sqrt(Object.values(this).reduce((s,v) => s + v*v, 0));
+      }
+      toString() {
+        return `(${this.x}, ${this.y}${this.z !== undefined ? ", " + this.z : ""})`;
+      }
+      add(other) {
+        return new this.constructor(Object.fromEntries(Object.keys(this).map(k => [k, this[k] + other[k]])));
+      }
+      sub(other) {
+        return new this.constructor(Object.fromEntries(Object.keys(this).map(k => [k, this[k] - other[k]])));
+      }
+      mul(other) {
+        if (typeof other === "number") {
+          return new this.constructor(Object.fromEntries(Object.keys(this).map(k => [k, this[k] * other])));
+        } else if (other instanceof this.constructor) {
+          return Object.keys(this).reduce((s,k) => s + this[k]*other[k], 0);
+        }
+        return NaN;
+      }
+    }
+
+    class R3Vector extends R2Vector {
+      constructor({x, y, z}) {
+        super({x, y});
+        this.z = z;
+      }
+      cross(other) {
+        return new R3Vector({
+          x: this.y*other.z - this.z*other.y,
+          y: this.z*other.x - this.x*other.z,
+          z: this.x*other.y - this.y*other.x
+        });
+      }
+    }
+
+    function calculate() {
+      const v1 = new R3Vector({
+        x: parseFloat(document.getElementById("v1x").value),
+        y: parseFloat(document.getElementById("v1y").value),
+        z: parseFloat(document.getElementById("v1z").value)
+      });
+      const v2 = new R3Vector({
+        x: parseFloat(document.getElementById("v2x").value),
+        y: parseFloat(document.getElementById("v2y").value),
+        z: parseFloat(document.getElementById("v2z").value)
+      });
+
+      let out = "";
+      out += `v1 = ${v1.toString()}<br>`;
+      out += `v2 = ${v2.toString()}<br>`;
+      out += `v1 + v2 = ${v1.add(v2).toString()}<br>`;
+      out += `v1 - v2 = ${v1.sub(v2).toString()}<br>`;
+      out += `v1 * v2 (dot) = ${v1.mul(v2)}<br>`;
+      out += `v1 × v2 (cross) = ${v1.cross(v2).toString()}<br>`;
+      document.getElementById("output").innerHTML = out;
+    }
+  </script>
+</body>
+</html>

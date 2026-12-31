@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Vector Space</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; }
+    input { margin: 5px; width: 60px; }
+    button { margin: 10px; padding: 5px 15px; }
+    .output { margin-top: 20px; padding: 10px; border: 1px solid #ccc; background: #f9f9f9; }
+  </style>
+</head>
+<body>
+  <h1>Vector Space Calculator</h1>
+  <div>
+    <h3>Vector v1</h3>
+    x: <input id="v1x" type="number" value="2"> 
+    y: <input id="v1y" type="number" value="3"> 
+  </div>
+  <div>
+    <h3>Vector v2</h3>
+    x: <input id="v2x" type="number" value="1"> 
+    y: <input id="v2y" type="number" value="4">
+  </div>
+  <button onclick="calculate()">Calculate</button>
+
+  <div class="output" id="output"></div>
+
+  <script>
+    class Vector {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+      }
+      __repr__() {
+        return `Vector(x=${this.x}, y=${this.y})`;
+      }
+      __add__(other) {
+        return new Vector(this.x + other.x, this.y + other.y);
+      }
+      __mul__(other) {
+        if (typeof other === "number") {
+          return new Vector(this.x * other, this.y * other);
+        } else if (other instanceof Vector) {
+          return this.dot(other);
+        }
+      }
+      dot(other) {
+        return this.x * other.x + this.y * other.y;
+      }
+      norm() {
+        return Math.sqrt(this.x * this.x + this.y * this.y);
+      }
+      toString() {
+        return `(${this.x}, ${this.y})`;
+      }
+    }
+
+    function calculate() {
+      const v1 = new Vector(
+        parseFloat(document.getElementById("v1x").value),
+        parseFloat(document.getElementById("v1y").value)
+      );
+      const v2 = new Vector(
+        parseFloat(document.getElementById("v2x").value),
+        parseFloat(document.getElementById("v2y").value)
+      );
+
+      let out = "";
+      out += `v1 = ${v1.__repr__()}<br>`;
+      out += `v2 = ${v2.__repr__()}<br>`;
+      out += `v1 + v2 = ${v1.__add__(v2).toString()}<br>`;
+      out += `v1 • v2 = ${v1.dot(v2)}<br>`;
+      out += `‖v1‖ = ${v1.norm().toFixed(4)}<br>`;
+      out += `‖v2‖ = ${v2.norm().toFixed(4)}<br>`;
+      out += `v1 * 3 = ${v1.__mul__(3).toString()}<br>`;
+      document.getElementById("output").innerHTML = out;
+    }
+  </script>
+</body>
+</html>
