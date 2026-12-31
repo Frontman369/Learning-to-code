@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Projection Probability Calculator</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#9aa4b2;--accent:#7dd3fc;--good:#34d399;--bad:#fb7185}
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071029 0%, #081226 100%);color:#e6eef6}
+    .container{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;gap:18px;margin-bottom:14px}
+    h1{font-family:EB Garamond,serif;font-size:24px;margin:0}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:16px;box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type=text], input[type=number], select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.05);background:transparent;color:inherit}
+    .row{display:flex;gap:10px}
+    .row .col{flex:1}
+    .btn{display:inline-block;padding:10px 12px;border-radius:10px;background:var(--accent);color:#042029;border:none;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    .list{max-height:260px;overflow:auto;margin-top:12px}
+    .skill{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;margin-bottom:8px;border:1px solid rgba(255,255,255,0.03)}
+    .skill .meta{display:flex;gap:12px;align-items:center}
+    .timeline{display:flex;gap:8px;margin-top:10px}
+    .timeline button{padding:8px 10px;border-radius:8px;border:none;background:transparent;color:var(--muted);cursor:pointer}
+    .timeline button.active{background:rgba(125,211,252,0.08);color:var(--accent);border:1px solid rgba(125,211,252,0.08)}
+    .chart-wrap{height:240px;padding:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.0));border-radius:8px}
+    .stats{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap}
+    .stat{flex:1;min-width:140px;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    .saved-list{max-height:220px;overflow:auto;margin-top:8px}
+    .compare-result{margin-top:10px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    .small{font-size:12px;color:var(--muted)}
+    @media (max-width:980px){.grid{grid-template-columns:1fr;}.card{margin-bottom:12px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Projection Probability Calculator</h1>
+      <div style="margin-left:auto;color:var(--muted);font-size:13px">Single-file HTML · Saves locally</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h3 style="margin:0 0 12px 0">Inputs</h3>
+        <div>
+          <label>Skill / Category</label>
+          <input id="input-name" type="text" placeholder="e.g., French" autocomplete="off" />
+        </div>
+        <div style="margin-top:10px" class="row">
+          <div class="col">
+            <label>Mean rate (score / month)</label>
+            <input id="input-rate" type="number" step="0.01" min="0" value="1" />
+          </div>
+          <div class="col">
+            <label>Mode</label>
+            <select id="input-mode">
+              <option value="det">Deterministic (fixed rate)</option>
+              <option value="prob">Probabilistic (mean ± std dev)</option>
+            </select>
+          </div>
+        </div>
+        <div id="std-wrap" style="display:none;margin-top:10px">
+          <label>Std. deviation (score / month)</label>
+          <input id="input-std" type="number" step="0.01" min="0" value="0.5" />
+        </div>
+        <div style="margin-top:12px" class="row">
+          <div style="flex:1">
+            <label>Timeline presets</label>
+            <div class="timeline">
+              <button class="active" data-months="1">1m</button>
+              <button data-months="3">3m</button>
+              <button data-months="6">6m</button>
+              <button data-months="9">9m</button>
+              <button data-months="12">12m</button>
+            </div>
+          </div>
+          <div style="width:120px">
+            <label>Or custom months</label>
+            <input id="input-months" type="number" min="1" value="12" />
+          </div>
+        </div>
+
+        <div style="margin-top:14px" class="row">
+          <button id="btn-add" class="btn">Add / Update Skill</button>
+          <button id="btn-clear" class="btn ghost">Clear Inputs</button>
+        </div>
+
+        <div class="list" id="skills-list" aria-live="polite"></div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+          <button id="btn-run" class="btn">Run Projection</button>
+          <button id="btn-simulate" class="btn ghost">Run Monte Carlo (2k)</button>
+          <button id="btn-save" class="btn">Save Snapshot</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <label>Saved snapshots</label>
+          <div class="saved-list" id="saved-list"></div>
+        </div>
+
+      </section>
+
+      <aside class="card">
+        <h3 style="margin:0 0 12px 0">Projection & Comparison</h3>
+        <div class="chart-wrap">
+          <canvas id="proj-chart" width="420" height="220"></canvas>
+        </div>
+
+        <div class="stats" id="stats"></div>
+
+        <div style="margin-top:12px">
+          <label>Compare snapshots</label>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <select id="compare-a"><option value="-1">Select A</option></select>
+            <select id="compare-b"><option value="-1">Select B</option></select>
+            <button id="btn-compare" class="btn ghost">Compare</button>
+          </div>
+          <div id="compare-output"></div>
+        </div>
+
+        <footer>Tip: add multiple skills (e.g., French, Korean). Use probabilistic mode for uncertainty and Monte Carlo for probabilities.</footer>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const skills = [];
+    const snapshotsKey = 'ppc_snapshots_v1';
+    const elName = document.getElementById('input-name');
+    const elRate = document.getElementById('input-rate');
+    const elMode = document.getElementById('input-mode');
+    const elStd = document.getElementById('input-std');
+    const stdWrap = document.getElementById('std-wrap');
+    const elMonths = document.getElementById('input-months');
+    const skillsList = document.getElementById('skills-list');
+    const btnAdd = document.getElementById('btn-add');
+    const btnRun = document.getElementById('btn-run');
+    const btnSim = document.getElementById('btn-simulate');
+    const btnSave = document.getElementById('btn-save');
+    const savedList = document.getElementById('saved-list');
+    const statsEl = document.getElementById('stats');
+    const compareA = document.getElementById('compare-a');
+    const compareB = document.getElementById('compare-b');
+    const btnCompare = document.getElementById('btn-compare');
+    const compareOut = document.getElementById('compare-output');
+    const chartCanvas = document.getElementById('proj-chart');
+    const ctx = chartCanvas.getContext('2d');
+
+    function escapeHtml(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+    function dprScale(){
+      const dpr = Math.max(1, Math.floor(window.devicePixelRatio || 1));
+      const w = 420, h = 220;
+      chartCanvas.width = w * dpr; chartCanvas.height = h * dpr;
+      chartCanvas.style.width = w + 'px'; chartCanvas.style.height = h + 'px';
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+
+    dprScale(); window.addEventListener('resize', dprScale);
+
+    function renderSkills(){
+      skillsList.innerHTML = '';
+      skills.forEach((s, idx)=>{
+        const div = document.createElement('div'); div.className='skill';
+        const meanDisplay = isFinite(s.mean) ? s.mean : 0;
+        const stdDisplay = isFinite(s.std) ? s.std : 0;
+        const edit = document.createElement('button'); edit.className='btn ghost'; edit.textContent='Edit'; edit.dataset.idx = idx; edit.addEventListener('click', ()=>editSkill(idx));
+        const rm = document.createElement('button'); rm.className='btn'; rm.textContent='Remove'; rm.addEventListener('click', ()=>removeSkill(idx));
+        div.innerHTML = `<div class="meta"><div><strong>${escapeHtml(s.name)}</strong><div class="small">${s.mode==='det'?'Deterministic':'Probabilistic'}</div></div></div>
+        <div style="text-align:right"> <div class="small">${meanDisplay} / month</div><div class="small">std ${stdDisplay}</div>
+        <div style="margin-top:6px"></div></div>`;
+        div.querySelector('div[style]').appendChild(edit); div.querySelector('div[style]').appendChild(rm);
+        skillsList.appendChild(div);
+      });
+    }
+
+    window.editSkill = (i)=>{const s = skills[i]; if(!s) return; elName.value = s.name; elRate.value = String(s.mean); elMode.value = s.mode; elStd.value = String(s.std || 0); stdWrap.style.display = s.mode === 'prob' ? 'block' : 'none';}
+    window.removeSkill = (i)=>{ if(i>=0 && i<skills.length){ skills.splice(i,1); renderSkills(); }}
+
+    elMode.addEventListener('change', ()=>{ stdWrap.style.display = elMode.value === 'prob' ? 'block' : 'none'; });
+
+    function setActiveTimelineButton(months){
+      document.querySelectorAll('.timeline button').forEach(b=>{ b.classList.toggle('active', String(b.dataset.months) === String(months)); });
+    }
+
+    document.querySelectorAll('.timeline button').forEach(b=>b.addEventListener('click', ()=>{ const m = parseInt(b.dataset.months)||1; setActiveTimelineButton(m); elMonths.value = m; }));
+
+    btnAdd.addEventListener('click', ()=>{
+      const name = elName.value.trim(); if(!name) return alert('Enter a skill name');
+      const mean = Number(elRate.value); if(!isFinite(mean) || mean < 0) return alert('Enter a valid mean rate');
+      const mode = elMode.value === 'prob' ? 'prob' : 'det';
+      const std = mode === 'prob' ? Number(elStd.value) : 0;
+      if(mode === 'prob' && (!isFinite(std) || std < 0)) return alert('Enter a valid std deviation');
+      const existing = skills.findIndex(s=>s.name.toLowerCase() === name.toLowerCase());
+      const obj = {name, mean, mode, std};
+      if(existing >= 0) skills[existing] = obj; else skills.push(obj);
+      renderSkills(); clearInputs();
+    });
+
+    function clearInputs(){ elName.value = ''; elRate.value = '1'; elStd.value = '0.5'; elMode.value = 'det'; stdWrap.style.display = 'none'; setActiveTimelineButton(Number(elMonths.value)||12); }
+    document.getElementById('btn-clear').addEventListener('click', clearInputs);
+
+    function deterministicProjection(months){
+      const perSkill = skills.map(s=>({name: s.name, mean: s.mean, values: Array.from({length: months}, (_,i)=> (i+1)*s.mean )}));
+      const combined = [];
+      for(let m=1;m<=months;m++){
+        let sum = 0;
+        for(let j=0;j<skills.length;j++) sum += skills[j].mean * m;
+        combined.push(sum);
+      }
+      return {perSkill, combined};
+    }
+
+    function gaussianRandom(mu=0, sigma=1){
+      let u=0,v=0; while(u===0) u=Math.random(); while(v===0) v=Math.random();
+      let z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      return z * sigma + mu;
+    }
+
+    function monteCarloProjection(months, trials=2000){
+      const K = skills.length; if(K === 0) return null;
+      const totalsByMonth = Array.from({length: months}, ()=>[]);
+      for(let t=0;t<trials;t++){
+        const accum = Array(K).fill(0);
+        for(let m=0;m<months;m++){
+          for(let k=0;k<K;k++){
+            const s = skills[k];
+            const add = s.mode === 'det' ? s.mean : Math.max(0, gaussianRandom(s.mean, s.std || 0));
+            accum[k] += add;
+          }
+          const combined = accum.reduce((a,b)=>a+b,0);
+          totalsByMonth[m].push(combined);
+        }
+      }
+      return totalsByMonth.map(arr=>{
+        arr.sort((a,b)=>a-b);
+        const mean = arr.reduce((a,b)=>a+b,0)/arr.length;
+        const idx = (p)=>{ const i = Math.floor(p * (arr.length - 1)); return Math.max(0, Math.min(arr.length - 1, i)); };
+        const p10 = arr[idx(0.1)];
+        const p50 = arr[idx(0.5)];
+        const p90 = arr[idx(0.9)];
+        return {mean,p10,p50,p90};
+      });
+    }
+
+    function drawChart(months, series){
+      ctx.clearRect(0,0,chartCanvas.width,chartCanvas.height);
+      if(!Array.isArray(series) || series.length === 0) return;
+      const pad = 28; const w = parseFloat(chartCanvas.style.width) || 420; const h = parseFloat(chartCanvas.style.height) || 220;
+      const allValues = series.flatMap(s=>Array.isArray(s.values) ? s.values : []);
+      let mx = allValues.length ? Math.max(...allValues) : 1; if(!isFinite(mx) || mx <= 0) mx = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, pad+h); ctx.lineTo(pad + w, pad + h); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.font = '11px Inter';
+      for(let i=0;i<=4;i++){ const y = pad + (h/4) * i; ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(pad + w, y); ctx.strokeStyle = 'rgba(255,255,255,0.02)'; ctx.stroke(); const val = Math.round(mx * (1 - i/4)); ctx.fillText(String(val), 4, y + 4); }
+      const colors = ['#7dd3fc','#34d399','#fca5a5','#fbbf24','#a78bfa'];
+      series.forEach((s, si)=>{
+        const vals = Array.isArray(s.values) ? s.values : [];
+        ctx.beginPath(); ctx.lineWidth = 2; ctx.strokeStyle = colors[si % colors.length];
+        vals.forEach((v, i)=>{
+          const denom = Math.max(1, months - 1);
+          const x = pad + (i / denom) * (w - pad*1.5);
+          const y = pad + h - (v / mx) * (h - pad);
+          if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        const last = vals[vals.length - 1] ?? 0;
+        const lx = pad + w - 40; const ly = pad + h - (last / mx) * (h - pad);
+        ctx.fillStyle = colors[si % colors.length]; ctx.fillRect(lx - 6, ly - 6, 8, 8);
+        ctx.fillStyle = 'white'; ctx.font = '12px Inter'; ctx.fillText(`${s.name}: ${round(last)}`, lx + 8, ly + 5);
+      });
+    }
+
+    function round(n, d=2){ const v = Number(n); if(!isFinite(v)) return 0; return +v.toFixed(d); }
+
+    btnRun.addEventListener('click', ()=>{
+      const months = Math.max(1, parseInt(elMonths.value) || 12);
+      if(skills.length === 0) return alert('Add at least one skill');
+      const allDet = skills.every(s=>s.mode === 'det');
+      if(allDet){
+        const {perSkill, combined} = deterministicProjection(months);
+        const series = perSkill.map(s=>({name: s.name, values: s.values}));
+        series.push({name: 'Combined', values: combined});
+        drawChart(months, series);
+        statsEl.innerHTML = `<div class="stat"><strong>Total after ${months} months</strong><div style="font-size:18px;margin-top:6px">${round(combined[combined.length - 1])}</div><div class="small">Sum of all skills</div></div>`;
+      } else {
+        const {perSkill, combined} = deterministicProjection(months);
+        const series = perSkill.map(s=>({name: s.name, values: s.values}));
+        series.push({name: 'Expected Combined', values: combined});
+        drawChart(months, series);
+        statsEl.innerHTML = `<div class="stat"><strong>Expected total after ${months} months</strong><div style="font-size:18px;margin-top:6px">${round(combined[combined.length - 1])}</div><div class="small">This is based on mean rates (not monte-carlo)</div></div>`;
+      }
+    });
+
+    btnSim.addEventListener('click', ()=>{
+      const months = Math.max(1, parseInt(elMonths.value) || 12);
+      if(skills.length === 0) return alert('Add at least one skill');
+      const trials = 2000; btnSim.disabled = true; btnSim.textContent = 'Running...';
+      setTimeout(()=>{
+        const stats = monteCarloProjection(months, trials);
+        if(!stats){ alert('Simulation failed'); btnSim.disabled = false; btnSim.textContent = 'Run Monte Carlo (2k)'; return; }
+        const series = [{name: 'Mean', values: stats.map(s=>s.mean)}, {name: 'P90', values: stats.map(s=>s.p90)}];
+        drawChart(months, series);
+        statsEl.innerHTML = stats.slice(-3).map((s, i)=>`<div class="stat"><strong>Month ${months - (2 - i)}</strong><div style="font-size:16px;margin-top:6px">Mean: ${round(s.mean)}<br>Median: ${round(s.p50)}<br>p10: ${round(s.p10)} - p90: ${round(s.p90)}</div></div>`).join('');
+        btnSim.disabled = false; btnSim.textContent = 'Run Monte Carlo (2k)';
+      }, 50);
+    });
+
+    function loadSnapshots(){ try{ const raw = localStorage.getItem(snapshotsKey); return raw ? JSON.parse(raw) : []; }catch(e){ return []; } }
+    function persistSnapshots(arr){ try{ localStorage.setItem(snapshotsKey, JSON.stringify(arr)); }catch(e){} }
+
+    function refreshSavedList(){
+      const snaps = loadSnapshots(); savedList.innerHTML = ''; compareA.innerHTML = '<option value="-1">Select A</option>'; compareB.innerHTML = '<option value="-1">Select B</option>';
+      snaps.forEach((s, idx)=>{
+        const row = document.createElement('div'); row.style.padding = '8px'; row.style.borderBottom = '1px solid rgba(255,255,255,0.02)';
+        const left = document.createElement('div'); left.innerHTML = `<strong>${escapeHtml(s.name)}</strong><div class="small">${new Date(s.ts).toLocaleString()}</div>`;
+        const loadBtn = document.createElement('button'); loadBtn.className='btn ghost'; loadBtn.textContent='Load'; loadBtn.addEventListener('click', ()=>loadSnapshot(idx));
+        const delBtn = document.createElement('button'); delBtn.className='btn'; delBtn.textContent='Delete'; delBtn.addEventListener('click', ()=>deleteSnapshot(idx));
+        const right = document.createElement('div'); right.style.textAlign='right'; right.appendChild(loadBtn); right.appendChild(delBtn);
+        row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center'; row.appendChild(left); row.appendChild(right);
+        savedList.appendChild(row);
+        compareA.appendChild(new Option(s.name, idx)); compareB.appendChild(new Option(s.name, idx));
+      });
+    }
+
+    window.loadSnapshot = (idx)=>{ const snaps = loadSnapshots(); const s = snaps[idx]; if(!s) return; skills.length = 0; (s.skills||[]).forEach(x=>skills.push(x)); renderSkills(); alert('Snapshot loaded into current skills (not auto-saved). Run projection to view.'); }
+    window.deleteSnapshot = (idx)=>{ const snaps = loadSnapshots(); if(idx>=0 && idx<snaps.length){ snaps.splice(idx,1); persistSnapshots(snaps); refreshSavedList(); } }
+
+    btnSave.addEventListener('click', ()=>{ const snaps = loadSnapshots(); const name = prompt('Snapshot name (short)') || `snapshot ${new Date().toLocaleString()}`; snaps.push({name, ts: Date.now(), skills: JSON.parse(JSON.stringify(skills))}); persistSnapshots(snaps); refreshSavedList(); });
+
+    btnCompare.addEventListener('click', ()=>{
+      const a = Number(compareA.value); const b = Number(compareB.value); if(!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return alert('Select two snapshots'); if(a === b) return alert('Pick two different snapshots');
+      const snaps = loadSnapshots(); const sA = snaps[a], sB = snaps[b]; if(!sA || !sB) return alert('Snapshots not found'); compareOut.innerHTML = '';
+      const months = Math.max(1, parseInt(elMonths.value) || 12);
+      function totalFor(sn){ if(!sn || !Array.isArray(sn.skills)) return 0; return sn.skills.reduce((sum, sk)=> sum + (Number(sk.mean) || 0) * months, 0); }
+      const totalA = totalFor(sA); const totalB = totalFor(sB);
+      const diff = totalB - totalA; const pct = (diff / (totalA || 1)) * 100;
+      compareOut.innerHTML = `<div class="compare-result"><strong>${escapeHtml(sB.name)}</strong> vs <strong>${escapeHtml(sA.name)}</strong><div class="small">Over ${months} months</div>
+        <div style="margin-top:8px">Total A: ${round(totalA)} · Total B: ${round(totalB)} · Change: <strong style="color:${diff>=0? 'var(--good)':'var(--bad)'}">${round(diff)} (${round(pct)}%)</strong></div>
+      </div>`;
+    });
+
+    function init(){ setActiveTimelineButton(Number(elMonths.value)||12); refreshSavedList(); renderSkills(); clearInputs(); }
+    init();
+  </script>
+</body>
+</html>

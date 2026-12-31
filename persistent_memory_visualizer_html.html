@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Persistent Memory Visualizer</title>
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#7c3aed;--muted:#94a3b8;--good:#10b981;--bad:#ef4444}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Arial}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071028 0%,#07192a 100%);color:#e6eef8}
+    .app{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:10px;align-items:center}
+    button,select{background:var(--panel);border:1px solid rgba(255,255,255,0.04);color:inherit;padding:8px 10px;border-radius:8px;cursor:pointer}
+    .main{display:grid;grid-template-columns:520px 1fr;gap:18px}
+    .panel{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+    .disk{display:grid;grid-template-columns:repeat(16,1fr);gap:6px}
+    .sector{height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer;user-select:none}
+    .sector.empty{background:linear-gradient(180deg,#0b1220,#071226);color:var(--muted);border:1px dashed rgba(255,255,255,0.03)}
+    .sector.bit0{background:linear-gradient(180deg,#0b2333,#072b3f);border:1px solid rgba(255,255,255,0.02)}
+    .sector.bit1{background:linear-gradient(180deg,#1a2b3f,#122033);border:1px solid rgba(255,255,255,0.02)}
+    .sector.inactive{opacity:0.45;filter:grayscale(0.2)}
+    .legend{display:flex;gap:10px;margin-top:10px;align-items:center}
+    .chip{padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02);font-size:13px}
+    .right-col{display:flex;flex-direction:column;gap:12px}
+    .log{height:200px;overflow:auto;padding:10px;background:#020617;border-radius:8px;border:1px solid rgba(255,255,255,0.02);font-family:monospace;font-size:13px}
+    .timeline{display:flex;gap:8px;flex-wrap:wrap}
+    .pill{padding:6px 8px;border-radius:999px;background:#081425;border:1px solid rgba(255,255,255,0.02);font-size:13px}
+    .small{font-size:13px;color:var(--muted)}
+    .row{display:flex;gap:8px;align-items:center}
+    .actions{display:flex;gap:8px}
+    input[type=text]{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    footer{margin-top:16px;color:var(--muted);font-size:13px}
+    .overlay{position:fixed;inset:0;background:linear-gradient(180deg,rgba(2,6,23,0.6),rgba(2,6,23,0.9));display:flex;align-items:center;justify-content:center}
+    .modal{background:#071021;padding:18px;border-radius:12px;width:720px;max-width:95%;border:1px solid rgba(255,255,255,0.03)}
+    .modal h2{margin:0 0 8px 0}
+    .modal .help{color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Persistent Memory Visualizer</h1>
+      <div class="controls">
+        <div class="row">
+          <label class="small">Sectors</label>
+          <select id="sectorCount">
+            <option>64</option>
+            <option>128</option>
+            <option selected>256</option>
+            <option>512</option>
+          </select>
+        </div>
+        <button id="resetBtn">Reset</button>
+        <button id="helpBtn">How it works</button>
+      </div>
+    </header>
+
+    <div class="main">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div>
+            <div class="small">Disk Sectors (click to toggle bit value / shift-click to mark inactive)</div>
+            <div class="legend">
+              <div class="chip">1 = Written</div>
+              <div class="chip">0 = Unwritten / Zero</div>
+              <div class="chip">Inactive = Deleted but still present</div>
+            </div>
+          </div>
+          <div class="row">
+            <input id="writeInput" type="text" placeholder="ASCII text to write" />
+            <button id="writeBtn">Write</button>
+            <button id="overwriteBtn">Overwrite</button>
+            <button id="deleteBtn">Delete selection</button>
+          </div>
+        </div>
+
+        <div id="disk" class="disk"></div>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+          <div class="small" id="status">Sectors: 256 · Written: 0 · Inactive: 0</div>
+          <div>
+            <button id="showLogBtn">Toggle Raw Log</button>
+            <button id="showTimelineBtn">Toggle Timeline</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div>
+              <div class="small">Raw Binary Audit Log</div>
+              <div class="small">Every write/delete/overwrite produces a history entry. Deleted sectors are marked inactive but their previous values remain in the log.</div>
+            </div>
+            <div class="pill" id="timeNow"></div>
+          </div>
+          <div id="log" class="log" hidden></div>
+        </div>
+
+        <div class="panel" id="timelinePanel" hidden>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div class="small">Timeline (most recent first)</div>
+            <div class="small">Click an event to inspect affected sectors</div>
+          </div>
+          <div id="timeline" class="timeline"></div>
+        </div>
+
+        <div class="panel">
+          <div class="small">Inspector</div>
+          <div id="inspector" style="margin-top:8px">Select a sector to see history</div>
+        </div>
+
+      </div>
+    </div>
+
+    <footer>Tip: Use the Write box to write ASCII text. Select a run of sectors by dragging the mouse across the grid. Delete marks sectors inactive but keeps a full audit log.</footer>
+  </div>
+
+  <div id="modal" class="overlay" style="display:none">
+    <div class="modal">
+      <h2>How this visualizer models real storage</h2>
+      <div class="help">This simulation shows sectors and a full immutable event log of writes and deletes. In most physical storage systems, when data is "deleted" it is typically marked as free or moved to inactive lists; the underlying physical bits may not be immediately overwritten. Overwrites and garbage collection can repurpose sectors, but past states can sometimes be recovered until they are physically overwritten. This demo makes that behavior explicit: history entries are retained and sectors can be repurposed while older history remains visible.</div>
+      <div style="text-align:right;margin-top:12px"><button id="closeHelp">Close</button></div>
+    </div>
+  </div>
+
+  <script>
+    const diskEl=document.getElementById('disk');
+    const sectorCountEl=document.getElementById('sectorCount');
+    const statusEl=document.getElementById('status');
+    const writeBtn=document.getElementById('writeBtn');
+    const overwriteBtn=document.getElementById('overwriteBtn');
+    const deleteBtn=document.getElementById('deleteBtn');
+    const writeInput=document.getElementById('writeInput');
+    const logEl=document.getElementById('log');
+    const showLogBtn=document.getElementById('showLogBtn');
+    const showTimelineBtn=document.getElementById('showTimelineBtn');
+    const timelineEl=document.getElementById('timeline');
+    const timelinePanel=document.getElementById('timelinePanel');
+    const inspectorEl=document.getElementById('inspector');
+    const timeNowEl=document.getElementById('timeNow');
+    const modal=document.getElementById('modal');
+    const helpBtn=document.getElementById('helpBtn');
+    const closeHelp=document.getElementById('closeHelp');
+    let sectors=[];
+    let selectionStart=null;
+    let selectionEnd=null;
+    let events=[];
+
+    function nowStr(){return new Date().toLocaleString()}
+    timeNowEl.textContent=nowStr();
+    setInterval(()=>timeNowEl.textContent=nowStr(),1000);
+
+    function init(n){
+      sectors=Array.from({length:n},(_,i)=>({index:i,value:0,active:true,history:[]}))
+      events=[]
+      renderDisk();
+      renderStatus();
+      renderLog();
+      renderTimeline();
+    }
+
+    function renderDisk(){
+      diskEl.innerHTML='';
+      sectors.forEach(s=>{
+        const el=document.createElement('div');
+        el.className='sector '+(s.value===1?'bit1':'bit0')+(s.active? '':' inactive');
+        el.dataset.index=s.index;
+        el.textContent=s.value;
+        if(s.value===0) el.classList.add('empty');
+        el.addEventListener('mousedown',e=>onMouseDown(e,s.index));
+        el.addEventListener('mouseover',e=>onMouseOver(e,s.index));
+        el.addEventListener('click',e=>onClick(e,s.index));
+        diskEl.appendChild(el);
+      })
+    }
+
+    function renderStatus(){
+      const written=sectors.filter(s=>s.value===1).length;
+      const inactive=sectors.filter(s=>!s.active).length;
+      statusEl.textContent=`Sectors: ${sectors.length} · Written: ${written} · Inactive: ${inactive}`
+    }
+
+    function pushEvent(type,indices,data){
+      const ev={id:events.length,ts:new Date().toLocaleString(),type,indices:[...indices],data};
+      events.unshift(ev);
+      renderLog();
+      renderTimeline();
+    }
+
+    function renderLog(){
+      logEl.innerHTML='';
+      events.forEach(ev=>{
+        const line=document.createElement('div');
+        line.textContent=`[${ev.ts}] ${ev.type.toUpperCase()} sectors ${ev.indices.length>10?ev.indices.slice(0,10).join(',')+'...':ev.indices.join(',')} ${ev.data?('- '+ev.data):''}`;
+        logEl.appendChild(line);
+      })
+      if(events.length===0){logEl.textContent='(empty)'}
+    }
+
+    function renderTimeline(){
+      timelineEl.innerHTML='';
+      events.forEach(ev=>{
+        const b=document.createElement('button');
+        b.className='pill';
+        b.textContent=`${ev.ts} · ${ev.type} (${ev.indices.length})`;
+        b.addEventListener('click',()=>inspectEvent(ev));
+        timelineEl.appendChild(b);
+      })
+    }
+
+    function inspectEvent(ev){
+      inspectorEl.innerHTML=`<div class=small>Event: ${ev.type} · ${ev.ts}</div><div style="margin-top:8px; font-family:monospace">Affected: ${ev.indices.join(', ')}</div>`
+    }
+
+    function onMouseDown(e,i){
+      if(e.shiftKey){
+        sectors[i].active=!sectors[i].active;
+        sectors[i].history.push({ts:nowStr(),action:'deleted',prev:sectors[i].value});
+        pushEvent('delete',[i],`prev=${sectors[i].value}`);
+        renderDisk();renderStatus();
+        return;
+      }
+      selectionStart=i;selectionEnd=i;updateSelection();
+      window.addEventListener('mouseup',onMouseUp)
+    }
+
+    function onMouseOver(e,i){
+      if(selectionStart!==null){selectionEnd=i;updateSelection()}
+    }
+
+    function onMouseUp(){selectionStart=null;selectionEnd=null;clearSelection();window.removeEventListener('mouseup',onMouseUp)}
+
+    function onClick(e,i){
+      if(e.shiftKey){sectors[i].active=!sectors[i].active;sectors[i].history.push({ts:nowStr(),action:'deleted',prev:sectors[i].value});pushEvent('delete',[i],`prev=${sectors[i].value}`);renderDisk();renderStatus();return}
+      sectors[i].value = sectors[i].value===1?0:1;
+      sectors[i].history.push({ts:nowStr(),action:'toggle',value:sectors[i].value});
+      pushEvent('toggle',[i],`value=${sectors[i].value}`);
+      renderDisk();renderStatus();
+    }
+
+    function updateSelection(){
+      clearSelection();
+      const a=Math.min(selectionStart,selectionEnd);const b=Math.max(selectionStart,selectionEnd);
+      for(let i=a;i<=b;i++){const el=diskEl.children[i];if(el)el.style.outline='2px solid rgba(124,58,237,0.6)'}
+    }
+
+    function clearSelection(){for(let el of diskEl.children){el.style.outline='none'}}
+
+    function getSelectedIndices(){
+      const els=[...diskEl.children].filter(el=>el.style.outline).map(el=>Number(el.dataset.index));
+      return els.length?els:[]
+    }
+
+    writeBtn.addEventListener('click',()=>{
+      const text=writeInput.value||'';
+      if(!text)return;
+      const bits = textToBits(text);
+      const sel=getSelectedIndices();
+      if(sel.length===0) return alert('Select sectors by dragging over the grid');
+      for(let i=0;i<sel.length && i<bits.length;i++){
+        const idx=sel[i];
+        sectors[idx].value=bits[i];
+        sectors[idx].active=true;
+        sectors[idx].history.push({ts:nowStr(),action:'write',value:bits[i],char:text[i]||''});
+      }
+      pushEvent('write',sel,text);
+      renderDisk();renderStatus();
+    });
+
+    overwriteBtn.addEventListener('click',()=>{
+      const text=writeInput.value||'';
+      if(!text)return;
+      const bits=textToBits(text);
+      const sel=getSelectedIndices();
+      if(sel.length===0) return alert('Select sectors by dragging over the grid');
+      const overwritten=[];
+      for(let i=0;i<sel.length && i<bits.length;i++){
+        const idx=sel[i];
+        const prev=sectors[idx].value;
+        sectors[idx].value=bits[i];
+        sectors[idx].active=true;
+        sectors[idx].history.push({ts:nowStr(),action:'overwrite',prev,value:bits[i]});
+        overwritten.push(idx);
+      }
+      pushEvent('overwrite',overwritten,text);
+      renderDisk();renderStatus();
+    });
+
+    deleteBtn.addEventListener('click',()=>{
+      const sel=getSelectedIndices();
+      if(sel.length===0) return alert('Select sectors by dragging over the grid');
+      sel.forEach(i=>{sectors[i].active=false;sectors[i].history.push({ts:nowStr(),action:'deleted',prev:sectors[i].value})});
+      pushEvent('delete',sel,'manual delete');
+      renderDisk();renderStatus();
+    });
+
+    showLogBtn.addEventListener('click',()=>{logEl.hidden=!logEl.hidden});
+    showTimelineBtn.addEventListener('click',()=>{timelinePanel.hidden=!timelinePanel.hidden});
+    helpBtn.addEventListener('click',()=>{modal.style.display='flex'});
+    closeHelp.addEventListener('click',()=>{modal.style.display='none'});
+    document.getElementById('resetBtn').addEventListener('click',()=>init(Number(sectorCountEl.value)));
+    sectorCountEl.addEventListener('change',()=>init(Number(sectorCountEl.value)));
+
+    function textToBits(str){
+      const bytes=[];for(let i=0;i<str.length;i++){const b=str.charCodeAt(i);for(let bit=0;bit<8;bit++){bytes.push((b>>bit)&1)}}return bytes
+    }
+
+    diskEl.addEventListener('mousedown',e=>e.preventDefault());
+
+    diskEl.addEventListener('dragstart',e=>e.preventDefault());
+
+    function inspectSector(i){
+      const s=sectors[i];
+      inspectorEl.innerHTML=`<div class=small>Sector ${i}</div><div style="margin-top:8px">Value: <b>${s.value}</b> · Active: <b>${s.active}</b></div><div style="margin-top:8px;font-family:monospace">History:<br>${s.history.map(h=>`[${h.ts}] ${h.action} ${h.value!==undefined?('val='+h.value):''} ${h.prev!==undefined?('prev='+h.prev):''}`).join('<br>') || '(none)'} </div>`
+    }
+
+    diskEl.addEventListener('click',e=>{
+      const idx=e.target.dataset && Number(e.target.dataset.index);
+      if(typeof idx==='number'){inspectSector(idx)}
+    });
+
+    init(256);
+  </script>
+</body>
+</html>

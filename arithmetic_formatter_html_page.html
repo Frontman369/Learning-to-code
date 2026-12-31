@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arithmetic Formatter</title>
+    <style>
+        body { font-family: monospace; background-color: #f4f4f4; padding: 20px; }
+        pre { background: #fff; padding: 10px; border: 1px solid #ccc; }
+        input, button { font-size: 16px; margin: 5px 0; }
+    </style>
+</head>
+<body>
+    <h1>Arithmetic Formatter</h1>
+    <textarea id="problems" rows="8" cols="50" placeholder="Enter problems, one per line"></textarea><br>
+    <label><input type="checkbox" id="showAnswers"> Show Answers</label><br>
+    <button onclick="formatProblems()">Format</button>
+    <pre id="output"></pre>
+
+    <script>
+        function arithmetic_arranger(problems, showAnswers=false) {
+            if (problems.length > 5) return 'Error: Too many problems.';
+
+            let firstOperands = [], secondOperands = [], operators = [], results = [];
+
+            for (let problem of problems) {
+                let parts = problem.trim().split(/\s+/);
+                if (parts.length != 3) return 'Error: Invalid problem format.';
+                let [first, operator, second] = parts;
+
+                if (!['+', '-'].includes(operator)) return "Error: Operator must be '+' or '-'.";
+                if (!/^[0-9]+$/.test(first) || !/^[0-9]+$/.test(second)) return 'Error: Numbers must only contain digits.';
+                if (first.length > 4 || second.length > 4) return 'Error: Numbers cannot be more than four digits.';
+
+                firstOperands.push(first);
+                secondOperands.push(second);
+                operators.push(operator);
+
+                if (showAnswers) {
+                    results.push(operator === '+' ? (parseInt(first) + parseInt(second)).toString() : (parseInt(first) - parseInt(second)).toString());
+                }
+            }
+
+            let line1 = [], line2 = [], line3 = [], line4 = [];
+            for (let i = 0; i < problems.length; i++) {
+                let length = Math.max(firstOperands[i].length, secondOperands[i].length) + 2;
+                line1.push(firstOperands[i].padStart(length));
+                line2.push(operators[i] + ' ' + secondOperands[i].padStart(length - 2));
+                line3.push('-'.repeat(length));
+                if (showAnswers) line4.push(results[i].padStart(length));
+            }
+
+            let arranged = line1.join('    ') + '\n' + line2.join('    ') + '\n' + line3.join('    ');
+            if (showAnswers) arranged += '\n' + line4.join('    ');
+
+            return arranged;
+        }
+
+        function formatProblems() {
+            let text = document.getElementById('problems').value;
+            let problems = text.split('\n').filter(line => line.trim() !== '');
+            let showAnswers = document.getElementById('showAnswers').checked;
+            let result = arithmetic_arranger(problems, showAnswers);
+            document.getElementById('output').textContent = result;
+        }
+    </script>
+</body>
+</html>

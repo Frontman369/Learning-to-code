@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fancy Meeting Scheduler</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(to right, #74ebd5, #ACB6E5); margin: 0; padding: 0; }
+    .container { max-width: 700px; margin: 50px auto; background: rgba(255,255,255,0.95); padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+    h2 { text-align: center; color: #333; }
+    input, select { padding: 12px; margin: 8px 0; width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; }
+    button { padding: 12px 25px; margin-top: 15px; cursor: pointer; background: #0077cc; color: white; border: none; border-radius: 10px; font-size: 16px; transition: 0.3s; }
+    button:hover { background: #005fa3; }
+    #result { margin-top: 20px; font-size: 18px; font-weight: bold; text-align: center; color: #222; }
+    canvas { border-radius: 15px; margin-top: 25px; display: block; background: #f7f7f7; box-shadow: inset 0 0 10px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Fancy Interactive Meeting Scheduler</h2>
+    <label>Start Time (12-hour format, e.g., 3:00 PM):</label>
+    <input type="text" id="startTime" placeholder="3:00 PM">
+
+    <label>Duration (hours:minutes, e.g., 2:30):</label>
+    <input type="text" id="duration" placeholder="2:30">
+
+    <label>Starting Day (optional):</label>
+    <input type="text" id="startDay" placeholder="Monday">
+
+    <button onclick="scheduleMeeting()">Calculate End Time</button>
+
+    <p id="result"></p>
+
+    <canvas id="timeline" width="600" height="120"></canvas>
+  </div>
+
+  <script>
+function add_time(start, duration, day_of_week) {
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    let [time_part, period] = start.split(' ');
+    let [start_hour, start_minute] = time_part.split(':').map(Number);
+
+    if (period === 'PM' && start_hour !== 12) start_hour += 12;
+    if (period === 'AM' && start_hour === 12) start_hour = 0;
+
+    let [dur_hour, dur_minute] = duration.split(':').map(Number);
+
+    let end_minute = start_minute + dur_minute;
+    let extra_hour = Math.floor(end_minute / 60);
+    end_minute = end_minute % 60;
+
+    let end_hour = start_hour + dur_hour + extra_hour;
+    let days_later = Math.floor(end_hour / 24);
+    end_hour = end_hour % 24;
+
+    let display_hour, display_period;
+    if (end_hour === 0) { display_hour = 12; display_period = 'AM'; }
+    else if (end_hour < 12) { display_hour = end_hour; display_period = 'AM'; }
+    else if (end_hour === 12) { display_hour = 12; display_period = 'PM'; }
+    else { display_hour = end_hour - 12; display_period = 'PM'; }
+
+    let display_minute = String(end_minute).padStart(2, '0');
+    let new_time = `${display_hour}:${display_minute} ${display_period}`;
+
+    if (day_of_week) {
+        let day_index = days.indexOf(day_of_week.charAt(0).toUpperCase() + day_of_week.slice(1).toLowerCase());
+        let new_day_index = (day_index + days_later) % 7;
+        new_time += `, ${days[new_day_index]}`;
+    }
+
+    if (days_later === 1) new_time += ' (next day)';
+    else if (days_later > 1) new_time += ` (${days_later} days later)`;
+
+    return new_time;
+}
+
+function scheduleMeeting() {
+    let startTime = document.getElementById('startTime').value;
+    let duration = document.getElementById('duration').value;
+    let startDay = document.getElementById('startDay').value;
+
+    let result = add_time(startTime, duration, startDay);
+    document.getElementById('result').textContent = 'Meeting ends at: ' + result;
+
+    drawTimeline(startTime, duration);
+}
+
+function drawTimeline(startTime, duration) {
+    const canvas = document.getElementById('timeline');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw full day background
+    ctx.fillStyle = '#e0f7fa';
+    ctx.fillRect(30, 50, 540, 30);
+
+    // Draw event duration bar
+    ctx.fillStyle = '#0077cc';
+    let [dur_hour, dur_minute] = duration.split(':').map(Number);
+    let total_hours = dur_hour + dur_minute / 60;
+    let width = Math.min(total_hours / 24 * 540, 540);
+    ctx.fillRect(30, 50, width, 30);
+
+    // Add start/end labels
+    ctx.fillStyle = '#000';
+    ctx.font = '14px Arial';
+    ctx.fillText('Start', 25, 45);
+    ctx.fillText('End', 570, 45);
+
+    // Add gradient highlight
+    let grad = ctx.createLinearGradient(30, 50, 570, 80);
+    grad.addColorStop(0, 'rgba(0,119,204,0.6)');
+    grad.addColorStop(1, 'rgba(0,119,204,0.1)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(30, 50, width, 30);
+}
+  </script>
+</body>
+</html>

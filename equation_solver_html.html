@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equation Solver</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background-color: #252526;
+            border: 1px solid #3e3e42;
+            border-radius: 8px;
+            padding: 30px;
+            max-width: 600px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        .output {
+            white-space: pre;
+            line-height: 1.5;
+        }
+        h2 {
+            color: #4ec9b0;
+            text-align: center;
+        }
+        .controls {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        button {
+            background-color: #0e639c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #1177bb;
+        }
+        input {
+            background-color: #3c3c3c;
+            color: #d4d4d4;
+            border: 1px solid #3e3e42;
+            padding: 8px;
+            margin: 5px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            width: 80px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Equation Solver</h2>
+        <div class="controls">
+            <div>
+                <label>Linear (ax + b = 0):</label><br>
+                <input type="number" id="lin_a" value="2" step="any">
+                <input type="number" id="lin_b" value="3" step="any">
+                <button onclick="solveLinear()">Solve Linear</button>
+            </div>
+            <div style="margin-top: 15px;">
+                <label>Quadratic (ax² + bx + c = 0):</label><br>
+                <input type="number" id="quad_a" value="1" step="any">
+                <input type="number" id="quad_b" value="2" step="any">
+                <input type="number" id="quad_c" value="1" step="any">
+                <button onclick="solveQuadratic()">Solve Quadratic</button>
+            </div>
+        </div>
+        <div class="output" id="output"></div>
+    </div>
+
+    <script>
+        class Equation {
+            constructor(...args) {
+                if ((this.degree + 1) !== args.length) {
+                    throw new TypeError(
+                        `'Equation' object takes ${this.degree + 1} positional arguments but ${args.length} were given`
+                    );
+                }
+                if (args.some(arg => typeof arg !== 'number')) {
+                    throw new TypeError("Coefficients must be numbers");
+                }
+                if (args[0] === 0) {
+                    throw new ValueError("Highest degree coefficient must be different from zero");
+                }
+                this.coefficients = {};
+                args.forEach((arg, n) => {
+                    this.coefficients[args.length - n - 1] = arg;
+                });
+            }
+
+            toString() {
+                const terms = [];
+                const coeffs = Object.entries(this.coefficients).sort((a, b) => b[0] - a[0]);
+                
+                for (const [n, coefficient] of coeffs) {
+                    if (!coefficient) continue;
+                    const nInt = parseInt(n);
+                    if (nInt === 0) {
+                        terms.push(`${coefficient >= 0 ? '+' : ''}${coefficient}`);
+                    } else if (nInt === 1) {
+                        const coef = Math.abs(coefficient) === 1 ? '' : Math.abs(coefficient);
+                        terms.push(`${coefficient >= 0 ? '+' : '-'}${coef}x`);
+                    } else {
+                        const coef = Math.abs(coefficient) === 1 ? '' : Math.abs(coefficient);
+                        terms.push(`${coefficient >= 0 ? '+' : '-'}${coef}x**${nInt}`);
+                    }
+                }
+                let equation_string = terms.join(' ') + ' = 0';
+                return equation_string.replace(/^\+/, '').trim();
+            }
+        }
+
+        class LinearEquation extends Equation {
+            constructor(...args) {
+                super(...args);
+                this.degree = 1;
+                this.type = 'Linear Equation';
+            }
+
+            get degree() { return 1; }
+            set degree(v) {}
+
+            solve() {
+                const coeffs = Object.values(this.coefficients);
+                const a = coeffs[0];
+                const b = coeffs[1];
+                const x = -b / a;
+                return [x];
+            }
+
+            analyze() {
+                const coeffs = Object.values(this.coefficients);
+                return { slope: coeffs[0], intercept: coeffs[1] };
+            }
+        }
+
+        class QuadraticEquation extends Equation {
+            constructor(...args) {
+                super(...args);
+                this.degree = 2;
+                this.type = 'Quadratic Equation';
+                const coeffs = Object.values(this.coefficients);
+                const a = coeffs[0];
+                const b = coeffs[1];
+                const c = coeffs[2];
+                this.delta = b ** 2 - 4 * a * c;
+            }
+
+            get degree() { return 2; }
+            set degree(v) {}
+
+            solve() {
+                if (this.delta < 0) return [];
+                const coeffs = Object.values(this.coefficients);
+                const a = coeffs[0];
+                const b = coeffs[1];
+                const x1 = (-b + Math.sqrt(this.delta)) / (2 * a);
+                const x2 = (-b - Math.sqrt(this.delta)) / (2 * a);
+                if (this.delta === 0) return [x1];
+                return [x1, x2];
+            }
+
+            analyze() {
+                const coeffs = Object.values(this.coefficients);
+                const a = coeffs[0];
+                const b = coeffs[1];
+                const c = coeffs[2];
+                const x = -b / (2 * a);
+                const y = a * x ** 2 + b * x + c;
+                const concavity = a > 0 ? 'upwards' : 'downwards';
+                const min_max = a > 0 ? 'min' : 'max';
+                return { x, y, min_max, concavity };
+            }
+        }
+
+        function solver(equation) {
+            let output = '\n' + centerText(equation.type, 24, '-');
+            output += '\n\n' + centerText(equation.toString(), 24) + '\n\n';
+            output += centerText('Solutions', 24, '-') + '\n\n';
+            
+            const results = equation.solve();
+            let resultList = [];
+            
+            if (results.length === 0) {
+                resultList = ['No real roots'];
+            } else if (results.length === 1) {
+                resultList = [`x = ${results[0] >= 0 ? '+' : ''}${results[0].toFixed(3)}`];
+            } else if (results.length === 2) {
+                resultList = [
+                    `x1 = ${results[0] >= 0 ? '+' : ''}${results[0].toFixed(3)}`,
+                    `x2 = ${results[1] >= 0 ? '+' : ''}${results[1].toFixed(3)}`
+                ];
+            }
+            
+            for (const result of resultList) {
+                output += centerText(result, 24) + '\n';
+            }
+            
+            output += '\n' + centerText('Details', 24, '-') + '\n\n';
+            const details = equation.analyze();
+            let detailsList = [];
+            
+            if ('slope' in details) {
+                detailsList = [
+                    `slope = ${details.slope.toFixed(3).padStart(16)}`,
+                    `y-intercept = ${details.intercept.toFixed(3).padStart(10)}`
+                ];
+            } else {
+                const coord = `(${details.x.toFixed(3)}, ${details.y.toFixed(3)})`;
+                detailsList = [
+                    `concavity = ${details.concavity.padStart(12)}`,
+                    `${details.min_max} = ${coord.padStart(24 - details.min_max.length - 3)}`
+                ];
+            }
+            
+            for (const detail of detailsList) {
+                output += detail + '\n';
+            }
+            
+            return output;
+        }
+
+        function centerText(text, width, fill = ' ') {
+            if (fill === '-') {
+                const padding = Math.floor((width - text.length) / 2);
+                const leftPad = fill.repeat(padding);
+                const rightPad = fill.repeat(width - text.length - padding);
+                return leftPad + text + rightPad;
+            }
+            const totalPad = width - text.length;
+            const leftPad = Math.floor(totalPad / 2);
+            const rightPad = totalPad - leftPad;
+            return ' '.repeat(leftPad) + text + ' '.repeat(rightPad);
+        }
+
+        function solveLinear() {
+            const a = parseFloat(document.getElementById('lin_a').value);
+            const b = parseFloat(document.getElementById('lin_b').value);
+            try {
+                const eq = new LinearEquation(a, b);
+                document.getElementById('output').textContent = solver(eq);
+            } catch (e) {
+                document.getElementById('output').textContent = 'Error: ' + e.message;
+            }
+        }
+
+        function solveQuadratic() {
+            const a = parseFloat(document.getElementById('quad_a').value);
+            const b = parseFloat(document.getElementById('quad_b').value);
+            const c = parseFloat(document.getElementById('quad_c').value);
+            try {
+                const eq = new QuadraticEquation(a, b, c);
+                document.getElementById('output').textContent = solver(eq);
+            } catch (e) {
+                document.getElementById('output').textContent = 'Error: ' + e.message;
+            }
+        }
+
+        // Initialize with quadratic equation
+        solveQuadratic();
+    </script>
+</body>
+</html>

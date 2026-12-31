@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Body Metrics Booth</title>
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background:#121212;
+    color:#ffffff;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    margin:0;
+}
+.container{
+    background:#1e1e1e;
+    padding:25px;
+    border-radius:12px;
+    width:420px;
+}
+h2{ text-align:center; margin-top:0; }
+label{ display:block; margin-top:12px; font-weight:bold; }
+input, select, button{
+    width:100%;
+    padding:8px;
+    margin-top:6px;
+    border-radius:6px;
+    border:none;
+    box-sizing:border-box;
+}
+.height-group{
+    display:none;
+    gap:10px;
+}
+.height-group input{
+    width:48%;
+}
+button{
+    background:#00c853;
+    color:#fff;
+    font-weight:bold;
+    cursor:pointer;
+    margin-top:15px;
+}
+button:hover{ background:#00a843; }
+.receipt{
+    background:#ffffff;
+    color:#000000;
+    margin-top:18px;
+    padding:15px;
+    border-radius:8px;
+}
+.receipt h3{ margin-top:0; text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Body Metrics Booth</h2>
+
+<label>Height Unit</label>
+<select id="heightUnit" onchange="toggleHeightInputs()">
+<option value="cm">Centimeters (cm)</option>
+<option value="in">Total Inches (in)</option>
+<option value="ftin">Feet + Inches (ft/in)</option>
+</select>
+
+<div id="singleHeight">
+<input type="number" id="height" step="0.1" min="1" placeholder="Enter height">
+</div>
+
+<div id="feetInches" class="height-group">
+<input type="number" id="feet" min="0" placeholder="Feet">
+<input type="number" id="inches" min="0" max="11" placeholder="Inches">
+</div>
+
+<label>Weight</label>
+<input type="number" id="weight" step="0.1" min="1" placeholder="Enter weight">
+<select id="weightUnit">
+<option value="kg">Kilograms (kg)</option>
+<option value="lb">Pounds (lb)</option>
+</select>
+
+<label>Gender</label>
+<select id="gender">
+<option value="male">Male</option>
+<option value="female">Female</option>
+</select>
+
+<button onclick="calculate()">Generate Receipt</button>
+
+<div id="output"></div>
+</div>
+
+<script>
+function toggleHeightInputs(){
+    let unit = document.getElementById("heightUnit").value;
+    document.getElementById("singleHeight").style.display = (unit === "ftin") ? "none" : "block";
+    document.getElementById("feetInches").style.display = (unit === "ftin") ? "flex" : "none";
+}
+
+function calculate(){
+
+let unit = document.getElementById("heightUnit").value;
+let heightCm;
+
+if(unit === "ftin"){
+    let feet = parseFloat(document.getElementById("feet").value);
+    let inches = parseFloat(document.getElementById("inches").value);
+
+    if(isNaN(feet) || isNaN(inches) || feet < 0 || inches < 0){
+        alert("Enter valid feet and inches values.");
+        return;
+    }
+
+    let totalInches = (feet * 12) + inches;
+    heightCm = totalInches * 2.54;
+
+}else{
+    let heightInput = parseFloat(document.getElementById("height").value);
+    if(isNaN(heightInput) || heightInput <= 0){
+        alert("Enter a valid height.");
+        return;
+    }
+    heightCm = (unit === "in") ? heightInput * 2.54 : heightInput;
+}
+
+let weightInput = parseFloat(document.getElementById("weight").value);
+let weightUnit = document.getElementById("weightUnit").value;
+let gender = document.getElementById("gender").value;
+
+if(isNaN(weightInput) || weightInput <= 0){
+    alert("Enter a valid weight.");
+    return;
+}
+
+let weightKg = (weightUnit === "lb") ? weightInput * 0.45359237 : weightInput;
+let heightM = heightCm / 100;
+let bmi = weightKg / (heightM * heightM);
+
+let standardWeight = heightCm - 100;
+if(standardWeight < 0) standardWeight = 0;
+
+let heightInTotal = heightCm / 2.54;
+let idealWeight;
+
+if(heightInTotal <= 60){
+    idealWeight = (gender === "male") ? 50 : 45.5;
+}else{
+    idealWeight = (gender === "male")
+        ? 50 + 2.3 * (heightInTotal - 60)
+        : 45.5 + 2.3 * (heightInTotal - 60);
+}
+
+let weightLb = weightKg * 2.20462262;
+
+let receiptHTML = `
+<div class="receipt">
+<h3>Body Metrics Receipt</h3>
+<p><strong>Height:</strong> ${heightCm.toFixed(1)} cm / ${heightInTotal.toFixed(1)} in</p>
+<p><strong>Weight:</strong> ${weightKg.toFixed(1)} kg / ${weightLb.toFixed(1)} lb</p>
+<p><strong>BMI:</strong> ${bmi.toFixed(2)}</p>
+<p><strong>Standard Weight (Broca):</strong> ${standardWeight.toFixed(1)} kg</p>
+<p><strong>Ideal Weight (Devine):</strong> ${idealWeight.toFixed(1)} kg</p>
+</div>
+`;
+
+    document.getElementById("output").innerHTML = receiptHTML;
+}
+
+// Initialize
+window.onload = toggleHeightInputs;
+</script>
+
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI vs Human Bounce Ball</title>
+<style>
+body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#111;color:#fff;font-family:sans-serif}
+canvas{background:#000;border:2px solid #555;margin:10px 0;display:block}
+.controls{margin:6px}
+button{margin:0 6px;padding:6px 12px;font-size:15px}
+</style>
+</head>
+<body>
+<h2>AI vs Human Bounce Ball</h2>
+<div class="controls">
+  <span>Mode:</span>
+  <button onclick="setMode('easy')">Easy</button>
+  <button onclick="setMode('medium')">Medium</button>
+  <button onclick="setMode('difficult')">Difficult</button>
+  <button onclick="restart()">Restart</button>
+</div>
+<canvas id="game" width="800" height="500"></canvas>
+<div id="score">Human: 0 | AI: 0</div>
+<script>
+const cvs=document.getElementById('game');
+const ctx=cvs.getContext('2d');
+let human=0,aiScore=0;
+const MODES={easy:{aiSpeed:300,aiError:60,ballSpeed:380},medium:{aiSpeed:460,aiError:35,ballSpeed:480},difficult:{aiSpeed:700,aiError:10,ballSpeed:560}};
+let mode='medium';
+const CFG={paddleW:110,paddleH:14,playerSpeed:600};
+let player,bot,ball,keys={},mouseX=null,touchX=null,lastTime=performance.now();
+function setMode(m){mode=m;reset(true)}
+function restart(){reset(true)}
+function reset(full){const m=MODES[mode];player={x:cvs.width/2-CFG.paddleW/2,y:cvs.height-24,w:CFG.paddleW,h:CFG.paddleH};bot={x:cvs.width/2-CFG.paddleW/2,y:10,w:CFG.paddleW,h:CFG.paddleH};serve(Math.random()<0.5?1:-1,m.ballSpeed);if(full){human=0;aiScore=0;}}
+function serve(dir,spd){const a=dir>0?Math.PI*0.65+Math.random()*Math.PI*0.1:Math.PI*1.65+Math.random()*Math.PI*0.1;ball={x:cvs.width/2,y:cvs.height/2,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:10};}
+function normSpeed(){const m=MODES[mode];const s=Math.hypot(ball.vx,ball.vy)||1;ball.vx=ball.vx/s*m.ballSpeed;ball.vy=ball.vy/s*m.ballSpeed;}
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+function input(dt){const l=(keys['arrowleft']||keys['a'])?1:0;const r=(keys['arrowright']||keys['d'])?1:0;player.x+=((r-l)*CFG.playerSpeed)*dt;if(mouseX!=null)player.x=mouseX-player.w/2;if(touchX!=null)player.x=touchX-player.w/2;player.x=clamp(player.x,0,cvs.width-player.w)}
+function aiMove(dt){const m=MODES[mode];let target=(ball.vy<0?ball.x:cvs.width/2)+((Math.random()*2-1)*m.aiError);const cx=bot.x+bot.w/2;const dx=target-cx;const step=m.aiSpeed*dt;bot.x=clamp(bot.x+clamp(dx,-step,step),0,cvs.width-bot.w)}
+function step(dt){const m=MODES[mode];ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;if(ball.x-ball.r<0){ball.x=ball.r;ball.vx*=-1;normSpeed()}if(ball.x+ball.r>cvs.width){ball.x=cvs.width-ball.r;ball.vx*=-1;normSpeed()}if(ball.vy>0){if(ball.y+ball.r>=player.y&&ball.x>player.x&&ball.x<player.x+player.w){ball.y=player.y-ball.r;const off=(ball.x-(player.x+player.w/2))/(player.w/2);const ang=-Math.PI/2+off*0.7;ball.vx=Math.cos(ang)*m.ballSpeed;ball.vy=Math.sin(ang)*m.ballSpeed}}else{if(ball.y-ball.r<=bot.y+bot.h&&ball.x>bot.x&&ball.x<bot.x+bot.w){ball.y=bot.y+bot.h+ball.r;const off=(ball.x-(bot.x+bot.w/2))/(bot.w/2);const ang=Math.PI/2+off*0.7;ball.vx=Math.cos(ang)*m.ballSpeed;ball.vy=Math.sin(ang)*m.ballSpeed}}if(ball.y+ball.r>cvs.height){aiScore++;serve(-1,m.ballSpeed)}if(ball.y-ball.r<0){human++;serve(1,m.ballSpeed)}document.getElementById('score').textContent='Human: '+human+' | AI: '+aiScore}
+function draw(){ctx.clearRect(0,0,cvs.width,cvs.height);ctx.fillStyle='#fff';ctx.fillRect(player.x,player.y,player.w,player.h);ctx.fillRect(bot.x,bot.y,bot.w,bot.h);ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill()}
+function loop(t){const dt=Math.min(0.033,(t-lastTime)/1000);lastTime=t;input(dt);aiMove(dt);step(dt);draw();requestAnimationFrame(loop)}
+reset(true);requestAnimationFrame(loop);
+window.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();if(k==='arrowleft'||k==='arrowright')e.preventDefault();keys[k]=true});
+window.addEventListener('keyup',e=>{const k=(e.key||'').toLowerCase();keys[k]=false});
+cvs.addEventListener('mousemove',e=>{const r=cvs.getBoundingClientRect();mouseX=e.clientX-r.left});
+cvs.addEventListener('mouseleave',()=>{mouseX=null});
+cvs.addEventListener('touchstart',e=>{const r=cvs.getBoundingClientRect();touchX=e.touches[0].clientX-r.left},{passive:true});
+cvs.addEventListener('touchmove',e=>{const r=cvs.getBoundingClientRect();touchX=e.touches[0].clientX-r.left},{passive:true});
+cvs.addEventListener('touchend',()=>{touchX=null});
+</script>
+</body>
+</html>

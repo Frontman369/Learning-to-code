@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Budget App</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 20px; background: #f4f4f4; }
+  h1 { text-align: center; }
+  .container { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+  .category { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); width: 300px; }
+  .ledger { margin-top: 10px; max-height: 200px; overflow-y: auto; }
+  .ledger div { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .total { font-weight: bold; margin-top: 10px; }
+  .form { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  input, select, button { padding: 5px; }
+  canvas { display: block; margin: 30px auto; background: #fff; border: 1px solid #ccc; }
+</style>
+</head>
+<body>
+
+<h1>Budget App</h1>
+<div class="container" id="categories"></div>
+
+<canvas id="spendChart" width="500" height="300"></canvas>
+
+<script>
+class Category {
+    constructor(name) {
+        this.name = name;
+        this.ledger = [];
+    }
+
+    deposit(amount, description="") {
+        this.ledger.push({amount: amount, description: description});
+    }
+
+    withdraw(amount, description="") {
+        if (this.checkFunds(amount)) {
+            this.ledger.push({amount: -amount, description: description});
+            return true;
+        }
+        return false;
+    }
+
+    getBalance() {
+        return this.ledger.reduce((acc, item) => acc + item.amount, 0);
+    }
+
+    transfer(amount, category) {
+        if (this.checkFunds(amount)) {
+            this.withdraw(amount, `Transfer to ${category.name}`);
+            category.deposit(amount, `Transfer from ${this.name}`);
+            return true;
+        }
+        return false;
+    }
+
+    checkFunds(amount) {
+        return amount <= this.getBalance();
+    }
+
+    totalSpent() {
+        return this.ledger.filter(item => item.amount < 0).reduce((acc, item) => acc - item.amount, 0);
+    }
+}
+
+const categories = [];
+
+function renderCategories() {
+    const container = document.getElementById('categories');
+    container.innerHTML = '';
+
+    categories.forEach(cat => {
+        const div = document.createElement('div');
+        div.className = 'category';
+
+        const title = document.createElement('h2');
+        title.textContent = cat.name;
+        div.appendChild(title);
+
+        const ledgerDiv = document.createElement('div');
+        ledgerDiv.className = 'ledger';
+        cat.ledger.forEach(item => {
+            const row = document.createElement('div');
+            const desc = document.createElement('span');
+            desc.textContent = item.description;
+            const amt = document.createElement('span');
+            amt.textContent = item.amount.toFixed(2);
+            row.appendChild(desc);
+            row.appendChild(amt);
+            ledgerDiv.appendChild(row);
+        });
+        div.appendChild(ledgerDiv);
+
+        const total = document.createElement('div');
+        total.className = 'total';
+        total.textContent = 'Total: ' + cat.getBalance().toFixed(2);
+        div.appendChild(total);
+
+        const form = document.createElement('div');
+        form.className = 'form';
+
+        const typeSelect = document.createElement('select');
+        const depositOption = document.createElement('option');
+        depositOption.value = 'deposit';
+        depositOption.textContent = 'Deposit';
+        const withdrawOption = document.createElement('option');
+        withdrawOption.value = 'withdraw';
+        withdrawOption.textContent = 'Withdraw';
+        typeSelect.appendChild(depositOption);
+        typeSelect.appendChild(withdrawOption);
+
+        const amountInput = document.createElement('input');
+        amountInput.type = 'number';
+        amountInput.placeholder = 'Amount';
+
+        const descInput = document.createElement('input');
+        descInput.type = 'text';
+        descInput.placeholder = 'Description';
+
+        const transferSelect = document.createElement('select');
+        const emptyOption = document.createElement('option');
+        emptyOption.value = '';
+        emptyOption.textContent = '--Transfer to--';
+        transferSelect.appendChild(emptyOption);
+        categories.forEach(other => {
+            if (other !== cat) {
+                const opt = document.createElement('option');
+                opt.value = other.name;
+                opt.textContent = other.name;
+                transferSelect.appendChild(opt);
+            }
+        });
+
+        const button = document.createElement('button');
+        button.textContent = 'Submit';
+        button.onclick = () => {
+            const type = typeSelect.value;
+            const amount = parseFloat(amountInput.value);
+            const desc = descInput.value;
+            const transferName = transferSelect.value;
+            if (transferName) {
+                const target = categories.find(c => c.name === transferName);
+                cat.transfer(amount, target);
+            } else if (type === 'deposit') {
+                cat.deposit(amount, desc);
+            } else if (type === 'withdraw') {
+                cat.withdraw(amount, desc);
+            }
+            renderCategories();
+            drawSpendChart();
+        };
+
+        form.appendChild(typeSelect);
+        form.appendChild(amountInput);
+        form.appendChild(descInput);
+        form.appendChild(transferSelect);
+        form.appendChild(button);
+        div.appendChild(form);
+
+        container.appendChild(div);
+    });
+}
+
+function drawSpendChart() {
+    const canvas = document.getElementById('spendChart');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const totalSpent = categories.reduce((sum, cat) => sum + cat.totalSpent(), 0);
+    if (totalSpent === 0) return;
+    const percentages = categories.map(cat => Math.floor((cat.totalSpent() / totalSpent) * 100 / 10) * 10);
+
+    const barWidth = 50;
+    const spacing = 50;
+
+    // Draw Y-axis and labels
+    ctx.font = '14px Arial';
+    for(let y = 0; y <= 100; y += 10){
+        const pos = 250 - (y / 100) * 200;
+        ctx.fillText(y + '%', 10, pos);
+        ctx.beginPath();
+        ctx.moveTo(40, pos);
+        ctx.lineTo(45, pos);
+        ctx.stroke();
+    }
+
+    // Draw bars
+    percentages.forEach((perc, i) => {
+        const height = (perc / 100) * 200;
+        ctx.fillStyle = '#3498db';
+        ctx.fillRect(50 + i*(barWidth + spacing), 250 - height, barWidth, height);
+        ctx.fillStyle = '#000';
+        ctx.fillText(categories[i].name, 50 + i*(barWidth + spacing), 270);
+    });
+}
+
+// Initial categories
+categories.push(new Category('Food'));
+categories.push(new Category('Clothing'));
+categories.push(new Category('Entertainment'));
+
+renderCategories();
+drawSpendChart();
+</script>
+</body>
+</html>

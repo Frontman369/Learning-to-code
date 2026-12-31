@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tower of Hanoi Visual Console Trace</title>
+  <style>
+    body { font-family: monospace; background: #f4f4f4; padding: 20px; }
+    #console { background: #222; color: #0f0; padding: 15px; border-radius: 5px; height: 500px; overflow-y: auto; white-space: pre; }
+    input, button { font-size: 16px; margin: 5px; }
+  </style>
+</head>
+<body>
+  <h2>Tower of Hanoi Recursive Visual Console Trace</h2>
+  <label for="numDisks">Number of Disks:</label>
+  <input type="number" id="numDisks" value="5" min="1" max="7">
+  <button onclick="startHanoi()">Start</button>
+  <div id="console"></div>
+
+  <script>
+    let moveCounter;
+    let rods;
+    const consoleEl = document.getElementById('console');
+
+    function sourceName(rod) {
+      if (rod === rods.A) return 'A';
+      if (rod === rods.B) return 'B';
+      if (rod === rods.C) return 'C';
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function move(n, source, auxiliary, target) {
+      if (n <= 0) return;
+
+      await move(n - 1, source, target, auxiliary);
+
+      const disk = source.pop();
+      target.push(disk);
+      consoleEl.textContent += `Move ${moveCounter}: Move disk ${disk} from ${sourceName(source)} to ${sourceName(target)}\n`;
+      consoleEl.textContent += `Current state:\nA: ${rods.A}\nB: ${rods.B}\nC: ${rods.C}\n\n`;
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+      moveCounter++;
+      await delay(500);
+
+      await move(n - 1, auxiliary, source, target);
+    }
+
+    async function startHanoi() {
+      const n = parseInt(document.getElementById('numDisks').value);
+      rods = { A: [], B: [], C: [] };
+      for (let i = n; i >= 1; i--) rods.A.push(i);
+      moveCounter = 1;
+      consoleEl.textContent = '';
+      await move(n, rods.A, rods.B, rods.C);
+    }
+  </script>
+</body>
+</html>

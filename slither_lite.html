@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slither-Lite</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; width: 100%; background: #0b0f19; color: #eee; font-family: sans-serif; }
+    #ui { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; }
+    button { margin-left: 5px; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; }
+    #hud { position: absolute; bottom: 10px; left: 10px; font-size: 14px; opacity: 0.9; }
+    #touch { position: absolute; bottom: 10px; right: 10px; display: flex; gap: 6px; opacity: 0.9; }
+    #touch button { font-size: 20px; padding: 10px 14px; }
+    #instructions { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #aaa; }
+    canvas { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div style="font-weight:bold">Slither‑Lite</div>
+    <div>
+      <button id="playBtn">Pause (P)</button>
+      <button id="muteBtn">Mute (M)</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </div>
+  <div id="hud"></div>
+  <div id="touch">
+    <button id="leftBtn">◀</button>
+    <button id="rightBtn">▶</button>
+    <button id="boostBtn">▲</button>
+  </div>
+  <div id="instructions">Controls: A/D or ◀/▶ steer · W/▲ boost · P pause · M mute</div>
+  <canvas id="game"></canvas>
+
+  <script>
+  // ---- Game constants ----
+  const WORLD_W = 4000, WORLD_H = 4000;
+  const N_FOOD = 120, FOOD_RADIUS = 6, GROW_PER_FOOD = 60;
+  const TURN_RATE = Math.PI*1.6, BOOST_SPEED = 1.8;
+
+  // ---- Utils ----
+  const rand = (a,b)=>Math.random()*(b-a)+a;
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const dist2=(a,b)=>{let dx=a.x-b.x, dy=a.y-b.y; return dx*dx+dy*dy;};
+
+  // ---- Game state ----
+  let state;
+  function initGame(){
+    const start={x:WORLD_W/2,y:WORLD_H/2};
+    state={
+      running:true, muted:false,
+      snake:{ path:[start], length:60, targetLength:60, angle:rand(0,Math.PI*2), speed:200, boost:0, radius:10 },
+      foods:Array.from({length:N_FOOD},()=>({x:rand(50,WORLD_W-50),y:rand(50,WORLD_H-50)})),
+      score:0
+    };
+  }
+  initGame();
+
+  // ---- Audio ----
+  function beep(){
+    if(state.muted) return;
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const ctx=new AC();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type='sine'; o.frequency.value=660; g.gain.value=0.001;
+    o.connect(g); g.connect(ctx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.05,ctx.currentTime+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.12);
+    o.stop(ctx.currentTime+0.14);
+  }
+
+  // ---- Input ----
+  const input={left:false,right:false,boost:false};
+  window.addEventListener('keydown',e=>{
+    switch(e.key.toLowerCase()){
+      case 'arrowleft':case 'a': input.left=true; break;
+      case 'arrowright':case 'd': input.right=true; break;
+      case 'arrowup':case 'w': input.boost=true; break;
+      case 'p': togglePlay(); break;
+      case 'm': toggleMute(); break;
+    }
+  });
+  window.addEventListener('keyup',e=>{
+    switch(e.key.toLowerCase()){
+      case 'arrowleft':case 'a': input.left=false; break;
+      case 'arrowright':case 'd': input.right=false; break;
+      case 'arrowup':case 'w': input.boost=false; break;
+    }
+  });
+
+  // Touch buttons
+  function bindBtn(id,prop){
+    const b=document.getElementById(id);
+    b.onmousedown=()=>input[prop]=true;
+    b.onmouseup=()=>input[prop]=false;
+    b.ontouchstart=e=>{e.preventDefault();input[prop]=true;};
+    b.ontouchend=e=>{e.preventDefault();input[prop]=false;};
+  }
+  bindBtn('leftBtn','left'); bindBtn('rightBtn','right'); bindBtn('boostBtn','boost');
+
+  // ---- Logic ----
+  function steer(dt){
+    const s=state.snake;
+    const turn=(input.left?-1:0)+(input.right?1:0);
+    s.angle+=turn*TURN_RATE*dt;
+    s.boost=input.boost?1:0;
+  }
+  function moveSnake(dt){
+    const s=state.snake;
+    const spd=s.speed*(s.boost?BOOST_SPEED:1);
+    const dx=Math.cos(s.angle)*spd*dt, dy=Math.sin(s.angle)*spd*dt;
+    const head={x:clamp(s.path[0].x+dx,0,WORLD_W),y:clamp(s.path[0].y+dy,0,WORLD_H)};
+    s.path.unshift(head);
+    let total=0;
+    for(let i=0;i<s.path.length-1;i++){
+      const a=s.path[i],b=s.path[i+1];
+      const seg=Math.hypot(a.x-b.x,a.y-b.y);
+      total+=seg;
+      if(total>s.targetLength){
+        const excess=total-s.targetLength;
+        const t=1-excess/seg;
+        s.path.length=i+2;
+        s.path[i+1]={x:a.x+(b.x-a.x)*(1-t),y:a.y+(b.y-a.y)*(1-t)};
+        break;
+      }
+    }
+    s.length=Math.min(s.length+200*dt,s.targetLength);
+  }
+  function eatFood(){
+    const head=state.snake.path[0];
+    for(let i=0;i<state.foods.length;i++){
+      const f=state.foods[i];
+      if(dist2(head,f)<(state.snake.radius+FOOD_RADIUS)**2){
+        state.snake.targetLength+=GROW_PER_FOOD;
+        state.score++;
+        state.foods[i]={x:rand(30,WORLD_W-30),y:rand(30,WORLD_H-30)};
+        beep();
+      }
+    }
+  }
+  function update(dt){ steer(dt); moveSnake(dt); eatFood(); }
+
+  // ---- Render ----
+  const cvs=document.getElementById('game');
+  const ctx=cvs.getContext('2d');
+  function resize(){ cvs.width=window.innerWidth; cvs.height=window.innerHeight; }
+  window.addEventListener('resize',resize); resize();
+
+  function render(){
+    const {w,h}={w:cvs.width,h:cvs.height};
+    const head=state.snake.path[0];
+    const camX=clamp(head.x-w/2,0,WORLD_W-w);
+    const camY=clamp(head.y-h/2,0,WORLD_H-h);
+
+    ctx.clearRect(0,0,w,h);
+    ctx.save(); ctx.translate(-camX,-camY);
+    ctx.fillStyle="#0b0f19"; ctx.fillRect(camX,camY,w,h);
+    ctx.strokeStyle="#1a2336"; ctx.lineWidth=1;
+    const grid=100,x0=Math.floor(camX/grid)*grid,y0=Math.floor(camY/grid)*grid;
+    for(let x=x0;x<camX+w;x+=grid){ctx.beginPath();ctx.moveTo(x,camY);ctx.lineTo(x,camY+h);ctx.stroke();}
+    for(let y=y0;y<camY+h;y+=grid){ctx.beginPath();ctx.moveTo(camX,y);ctx.lineTo(camX+w,y);ctx.stroke();}
+
+    for(const f of state.foods){ctx.beginPath();ctx.fillStyle="#ffd166";ctx.arc(f.x,f.y,FOOD_RADIUS,0,Math.PI*2);ctx.fill();}
+
+    const s=state.snake;
+    ctx.lineWidth=s.radius*2; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#6ee7b7";
+    ctx.beginPath(); ctx.moveTo(s.path[0].x,s.path[0].y);
+    for(let i=1;i<Math.min(s.path.length,300);i++){ctx.lineTo(s.path[i].x,s.path[i].y);} ctx.stroke();
+    ctx.beginPath(); ctx.fillStyle="#34d399"; ctx.arc(head.x,head.y,s.radius*0.9,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ---- Loop ----
+  let last=performance.now(); let playing=true;
+  function loop(t){
+    const dt=Math.min((t-last)/1000,0.05); last=t;
+    if(state.running && playing) update(dt);
+    render();
+    document.getElementById('hud').innerHTML=`Score: <b>${state.score}</b><br>Length: <b>${Math.round(state.snake.length)}</b>`;
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---- UI handlers ----
+  function togglePlay(){ playing=!playing; document.getElementById('playBtn').innerText=(playing?"Pause":"Play")+" (P)"; }
+  function toggleMute(){ state.muted=!state.muted; document.getElementById('muteBtn').innerText=(state.muted?"Unmute":"Mute")+" (M)"; }
+  function reset(){ initGame(); playing=true; document.getElementById('playBtn').innerText="Pause (P)"; }
+  document.getElementById('playBtn').onclick=togglePlay;
+  document.getElementById('muteBtn').onclick=toggleMute;
+  document.getElementById('resetBtn').onclick=reset;
+  </script>
+</body>
+</html>

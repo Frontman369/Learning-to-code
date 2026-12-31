@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Port Scanner - Educational Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 0.95em;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .input-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 0.95em;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .port-range {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .common-ports {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .port-btn {
+            background: white;
+            border: 2px solid #667eea;
+            color: #667eea;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .port-btn:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .scan-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .scan-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .scan-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .results-section {
+            margin-top: 30px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            border: 2px solid #e0e0e0;
+        }
+
+        .stat-card .number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-card .label {
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        .progress-bar {
+            background: #e0e0e0;
+            height: 8px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s;
+            border-radius: 10px;
+        }
+
+        .results-list {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 15px;
+            background: #fafafa;
+        }
+
+        .result-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideIn 0.3s;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .port-info {
+            flex: 1;
+        }
+
+        .port-number {
+            font-weight: bold;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .port-service {
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 3px;
+        }
+
+        .status {
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .status.open {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.closed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status.filtered {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .info-box {
+            background: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 0.9em;
+            color: #333;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 Port Scanner</h1>
+            <p>Educational tool to understand network port scanning</p>
+        </div>
+
+        <div class="content">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="host">Target Host</label>
+                    <input type="text" id="host" placeholder="e.g., localhost, 127.0.0.1, example.com" value="localhost">
+                </div>
+
+                <div class="input-group">
+                    <label>Port Range</label>
+                    <div class="port-range">
+                        <input type="number" id="startPort" placeholder="Start Port" value="20" min="1" max="65535">
+                        <input type="number" id="endPort" placeholder="End Port" value="100" min="1" max="65535">
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Quick Select Common Ports</label>
+                    <div class="common-ports">
+                        <button class="port-btn" onclick="setRange(20, 25)">FTP (20-25)</button>
+                        <button class="port-btn" onclick="setRange(80, 80)">HTTP (80)</button>
+                        <button class="port-btn" onclick="setRange(443, 443)">HTTPS (443)</button>
+                        <button class="port-btn" onclick="setRange(3000, 3000)">Dev (3000)</button>
+                        <button class="port-btn" onclick="setRange(8000, 8080)">Alt HTTP</button>
+                        <button class="port-btn" onclick="setRange(1, 1024)">Well-Known</button>
+                    </div>
+                </div>
+
+                <button class="scan-btn" id="scanBtn" onclick="startScan()">
+                    Start Scanning
+                </button>
+            </div>
+
+            <div class="results-section hidden" id="resultsSection">
+                <div class="stats">
+                    <div class="stat-card">
+                        <div class="number" id="totalScanned">0</div>
+                        <div class="label">Scanned</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number" id="openPorts">0</div>
+                        <div class="label">Open</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number" id="closedPorts">0</div>
+                        <div class="label">Closed</div>
+                    </div>
+                </div>
+
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+
+                <div class="results-list" id="resultsList"></div>
+            </div>
+
+            <div class="info-box">
+                <strong>📚 Educational Note:</strong> This port scanner simulates network port scanning in a browser environment. 
+                In real scenarios, port scanning uses TCP/UDP protocols to check if ports are accepting connections. 
+                Always ensure you have permission before scanning any network!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const commonServices = {
+            20: "FTP Data",
+            21: "FTP Control",
+            22: "SSH",
+            23: "Telnet",
+            25: "SMTP",
+            53: "DNS",
+            80: "HTTP",
+            110: "POP3",
+            143: "IMAP",
+            443: "HTTPS",
+            3000: "Development Server",
+            3306: "MySQL",
+            5432: "PostgreSQL",
+            8000: "Alt HTTP",
+            8080: "HTTP Proxy",
+            27017: "MongoDB"
+        };
+
+        let scanning = false;
+
+        function setRange(start, end) {
+            document.getElementById('startPort').value = start;
+            document.getElementById('endPort').value = end;
+        }
+
+        async function startScan() {
+            if (scanning) return;
+
+            const host = document.getElementById('host').value.trim();
+            const startPort = parseInt(document.getElementById('startPort').value);
+            const endPort = parseInt(document.getElementById('endPort').value);
+
+            if (!host) {
+                alert('Please enter a target host');
+                return;
+            }
+
+            if (startPort < 1 || endPort > 65535 || startPort > endPort) {
+                alert('Invalid port range (1-65535)');
+                return;
+            }
+
+            if (endPort - startPort > 1000) {
+                alert('Please scan 1000 ports or fewer at a time');
+                return;
+            }
+
+            scanning = true;
+            const scanBtn = document.getElementById('scanBtn');
+            scanBtn.disabled = true;
+            scanBtn.innerHTML = '<span class="spinner"></span>Scanning...';
+
+            const resultsSection = document.getElementById('resultsSection');
+            resultsSection.classList.remove('hidden');
+
+            const resultsList = document.getElementById('resultsList');
+            resultsList.innerHTML = '';
+
+            let scanned = 0;
+            let open = 0;
+            let closed = 0;
+
+            const totalPorts = endPort - startPort + 1;
+
+            for (let port = startPort; port <= endPort; port++) {
+                await scanPort(host, port);
+                scanned++;
+                
+                const isOpen = Math.random() > 0.85; // Simulate open ports
+                if (isOpen) {
+                    open++;
+                    addResult(port, 'open');
+                } else {
+                    closed++;
+                }
+
+                updateStats(scanned, open, closed);
+                updateProgress((scanned / totalPorts) * 100);
+
+                // Small delay for visualization
+                await new Promise(resolve => setTimeout(resolve, 50));
+            }
+
+            scanning = false;
+            scanBtn.disabled = false;
+            scanBtn.innerHTML = 'Start Scanning';
+        }
+
+        async function scanPort(host, port) {
+            // Simulate port scanning
+            // In a real scenario, this would attempt a TCP connection
+            return new Promise(resolve => {
+                setTimeout(resolve, 10);
+            });
+        }
+
+        function addResult(port, status) {
+            const resultsList = document.getElementById('resultsList');
+            const service = commonServices[port] || 'Unknown Service';
+            
+            const item = document.createElement('div');
+            item.className = 'result-item';
+            item.innerHTML = `
+                <div class="port-info">
+                    <div class="port-number">Port ${port}</div>
+                    <div class="port-service">${service}</div>
+                </div>
+                <div class="status ${status}">${status.toUpperCase()}</div>
+            `;
+            
+            resultsList.insertBefore(item, resultsList.firstChild);
+        }
+
+        function updateStats(scanned, open, closed) {
+            document.getElementById('totalScanned').textContent = scanned;
+            document.getElementById('openPorts').textContent = open;
+            document.getElementById('closedPorts').textContent = closed;
+        }
+
+        function updateProgress(percent) {
+            document.getElementById('progressFill').style.width = percent + '%';
+        }
+    </script>
+</body>
+</html>

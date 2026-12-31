@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expense Tracker with Sorting</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f9; }
+    h1 { text-align: center; }
+    .container { max-width: 600px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    input, button { padding: 10px; margin: 5px 0; width: 100%; }
+    button { background: #007BFF; color: #fff; border: none; cursor: pointer; border-radius: 5px; }
+    button:hover { background: #0056b3; }
+    ul { list-style: none; padding: 0; }
+    li { background: #f9f9f9; margin: 5px 0; padding: 10px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Expense Tracker</h1>
+    <input type="text" id="desc" placeholder="Expense description">
+    <input type="number" id="amount" placeholder="Expense amount">
+    <button onclick="addExpense()">Add Expense</button>
+    <button onclick="sortExpenses()">Sort by Amount</button>
+    <ul id="expenseList"></ul>
+  </div>
+
+  <script>
+    let expenses = [];
+
+    function mergeSort(array) {
+      if (array.length <= 1) return array;
+      const middle = Math.floor(array.length / 2);
+      const left = array.slice(0, middle);
+      const right = array.slice(middle);
+      return merge(mergeSort(left), mergeSort(right));
+    }
+
+    function merge(left, right) {
+      let result = [];
+      let leftIndex = 0;
+      let rightIndex = 0;
+      while (leftIndex < left.length && rightIndex < right.length) {
+        if (left[leftIndex].amount < right[rightIndex].amount) {
+          result.push(left[leftIndex]);
+          leftIndex++;
+        } else {
+          result.push(right[rightIndex]);
+          rightIndex++;
+        }
+      }
+      return result.concat(left.slice(leftIndex)).concat(right.slice(rightIndex));
+    }
+
+    function addExpense() {
+      const desc = document.getElementById('desc').value;
+      const amount = parseFloat(document.getElementById('amount').value);
+      if (desc && !isNaN(amount)) {
+        expenses.push({ desc, amount });
+        document.getElementById('desc').value = '';
+        document.getElementById('amount').value = '';
+        renderExpenses();
+      }
+    }
+
+    function sortExpenses() {
+      expenses = mergeSort(expenses);
+      renderExpenses();
+    }
+
+    function renderExpenses() {
+      const list = document.getElementById('expenseList');
+      list.innerHTML = '';
+      expenses.forEach(exp => {
+        const li = document.createElement('li');
+        li.textContent = `${exp.desc} - $${exp.amount.toFixed(2)}`;
+        list.appendChild(li);
+      });
+    }
+  </script>
+</body>
+</html>

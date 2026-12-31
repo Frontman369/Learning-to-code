@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drag & Trail Interactive Case Converter</title>
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background-color: #111;
+        color: #fff;
+        overflow: hidden;
+    }
+    #controls {
+        position: absolute;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        z-index: 10;
+    }
+    input {
+        font-size: 16px;
+        padding: 5px;
+        width: 300px;
+        border-radius: 5px;
+        border: none;
+    }
+    button {
+        font-size: 14px;
+        padding: 5px 10px;
+        margin: 5px;
+        border-radius: 5px;
+        border: none;
+        cursor: pointer;
+    }
+    #output {
+        margin-top: 10px;
+        font-size: 18px;
+    }
+    canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+    }
+</style>
+</head>
+<body>
+
+<div id="controls">
+    <h2>Drag & Trail Case Converter</h2>
+    <input type="text" id="inputBox" placeholder="Type PascalCase or snake_case">
+    <br>
+    <button onclick="convertToSnake()">Convert to Snake Case</button>
+    <button onclick="convertToPascal()">Convert to Pascal Case</button>
+    <div id="output"></div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let mouse = { x: 0, y: 0 };
+
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.size = Math.random() * 5 + 2;
+        this.speedX = (Math.random() - 0.5) * 4;
+        this.speedY = (Math.random() - 0.5) * 4;
+        this.color = color;
+        this.alpha = 1;
+    }
+    update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.alpha -= 0.02;
+    }
+    draw() {
+        ctx.fillStyle = `rgba(${this.color},${this.alpha})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+        ctx.fill();
+    }
+}
+
+const particles = [];
+
+canvas.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    for(let i = 0; i < 3; i++) {
+        let color = `${Math.floor(Math.random()*255)},${Math.floor(Math.random()*255)},${Math.floor(Math.random()*255)}`;
+        particles.push(new Particle(mouse.x, mouse.y, color));
+    }
+});
+
+function animate() {
+    ctx.fillStyle = 'rgba(17,17,17,0.2)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    for(let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update();
+        particles[i].draw();
+        if(particles[i].alpha <= 0) particles.splice(i,1);
+    }
+    requestAnimationFrame(animate);
+}
+animate();
+
+function convertToSnake() {
+    const input = document.getElementById('inputBox').value;
+    let result = '';
+    for(let char of input){
+        result += char.match(/[A-Z]/) ? '_' + char.toLowerCase() : char;
+    }
+    result = result.replace(/^_+/, '');
+    document.getElementById('output').innerText = 'Snake Case: ' + result;
+}
+
+function convertToPascal() {
+    const input = document.getElementById('inputBox').value;
+    const words = input.split('_');
+    let result = words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('');
+    document.getElementById('output').innerText = 'Pascal Case: ' + result;
+}
+
+window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>

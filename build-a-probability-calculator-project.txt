@@ -1,0 +1,125 @@
+** start of main.py **
+
+import copy
+import random
+
+class Hat:
+    def __init__(self, **kwargs):
+        """
+        Initialize a hat with balls of different colors.
+        Args: **kwargs - color names as keys and quantities as values
+        Example: Hat(red=5, blue=3, green=2)
+        """
+        self.contents = []
+        for color, count in kwargs.items():
+            self.contents.extend([color] * count)
+    
+    def draw(self, num_balls):
+        """
+        Draw a random number of balls from the hat.
+        Args: num_balls - number of balls to draw
+        Returns: list of drawn balls (color names)
+        """
+        # If requested balls exceed available, return all balls
+        if num_balls >= len(self.contents):
+            drawn_balls = self.contents.copy()
+            self.contents.clear()
+            return drawn_balls
+        
+        # Draw random balls without replacement
+        drawn_balls = []
+        for _ in range(num_balls):
+            random_index = random.randint(0, len(self.contents) - 1)
+            drawn_balls.append(self.contents.pop(random_index))
+        
+        return drawn_balls
+
+
+def experiment(hat, expected_balls, num_balls_drawn, num_experiments):
+    """
+    Run experiments to estimate probability of drawing expected balls.
+    
+    Args:
+        hat: Hat object containing balls
+        expected_balls: dict with expected ball colors and minimum counts
+        num_balls_drawn: number of balls to draw in each experiment
+        num_experiments: number of experiments to perform
+    
+    Returns:
+        float: estimated probability (successful experiments / total experiments)
+    """
+    successful_experiments = 0
+    
+    for _ in range(num_experiments):
+        # Create a copy of the hat for this experiment
+        hat_copy = copy.deepcopy(hat)
+        
+        # Draw balls from the copied hat
+        drawn_balls = hat_copy.draw(num_balls_drawn)
+        
+        # Count the drawn balls by color
+        drawn_counts = {}
+        for ball in drawn_balls:
+            drawn_counts[ball] = drawn_counts.get(ball, 0) + 1
+        
+        # Check if drawn balls meet or exceed expected balls
+        success = True
+        for color, expected_count in expected_balls.items():
+            if drawn_counts.get(color, 0) < expected_count:
+                success = False
+                break
+        
+        if success:
+            successful_experiments += 1
+    
+    # Calculate and return probability
+    return successful_experiments / num_experiments
+
+
+# Example usage and testing
+if __name__ == "__main__":
+    # Test 1: Basic hat creation
+    print("Test 1: Creating hats")
+    hat1 = Hat(yellow=3, blue=2, green=6)
+    print(f"Hat1 contents: {hat1.contents}")
+    print(f"Total balls: {len(hat1.contents)}")
+    
+    # Test 2: Drawing balls
+    print("\nTest 2: Drawing balls")
+    hat2 = Hat(red=5, orange=4, black=1)
+    print(f"Before draw: {len(hat2.contents)} balls")
+    drawn = hat2.draw(3)
+    print(f"Drawn: {drawn}")
+    print(f"After draw: {len(hat2.contents)} balls")
+    
+    # Test 3: Drawing more balls than available
+    print("\nTest 3: Drawing more than available")
+    hat3 = Hat(blue=2, red=1)
+    all_balls = hat3.draw(10)
+    print(f"Drew {len(all_balls)} balls (requested 10): {all_balls}")
+    print(f"Remaining: {len(hat3.contents)} balls")
+    
+    # Test 4: Probability experiment
+    print("\nTest 4: Probability experiment")
+    hat = Hat(black=6, red=4, green=3)
+    probability = experiment(
+        hat=hat,
+        expected_balls={'red': 2, 'green': 1},
+        num_balls_drawn=5,
+        num_experiments=2000
+    )
+    print(f"Probability of drawing at least 2 red and 1 green: {probability}")
+    
+    # Original problem from description
+    print("\nOriginal problem: 5 blue, 4 red, 2 green")
+    hat_original = Hat(blue=5, red=4, green=2)
+    prob_original = experiment(
+        hat=hat_original,
+        expected_balls={'red': 1, 'green': 2},
+        num_balls_drawn=4,
+        num_experiments=5000
+    )
+    print(f"Probability of at least 1 red and 2 green in 4 draws: {prob_original}")
+
+** end of main.py **
+

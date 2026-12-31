@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merge Sort Visualizer</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; margin: 20px; }
+    .container { max-width: 600px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    h1 { text-align: center; }
+    input, button { padding: 10px; margin: 5px 0; width: 100%; }
+    button { background: #007BFF; color: #fff; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    .output { margin-top: 20px; padding: 10px; background: #f9f9f9; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Merge Sort Visualizer</h1>
+    <input type="text" id="numbers" placeholder="Enter numbers separated by commas">
+    <button onclick="performSort()">Sort Numbers</button>
+    <div class="output" id="output"></div>
+  </div>
+
+  <script>
+    function mergeSort(array) {
+      if (array.length <= 1) return array;
+      const mid = Math.floor(array.length / 2);
+      const left = mergeSort(array.slice(0, mid));
+      const right = mergeSort(array.slice(mid));
+      return merge(left, right);
+    }
+
+    function merge(left, right) {
+      let result = [], i = 0, j = 0;
+      while (i < left.length && j < right.length) {
+        if (left[i] < right[j]) {
+          result.push(left[i]);
+          i++;
+        } else {
+          result.push(right[j]);
+          j++;
+        }
+      }
+      return result.concat(left.slice(i)).concat(right.slice(j));
+    }
+
+    function performSort() {
+      const input = document.getElementById('numbers').value;
+      const numbers = input.split(',').map(num => parseFloat(num.trim())).filter(n => !isNaN(n));
+      if (numbers.length === 0) {
+        document.getElementById('output').innerText = 'Please enter valid numbers.';
+        return;
+      }
+      const sorted = mergeSort(numbers);
+      document.getElementById('output').innerText = `Sorted Array: ${sorted.join(', ')}`;
+    }
+  </script>
+</body>
+</html>

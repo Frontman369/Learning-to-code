@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Binary Search Tree Visualizer</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; }
+    h1 { color: #333; }
+    .controls { margin: 20px; }
+    input, button { padding: 8px; margin: 5px; }
+    .tree { display: flex; justify-content: center; margin-top: 30px; }
+    .node { display: inline-block; padding: 10px; border-radius: 50%; background: #4caf50; color: #fff; margin: 5px; min-width: 30px; }
+    .level { display: flex; justify-content: center; }
+  </style>
+</head>
+<body>
+  <h1>Binary Search Tree Visualizer</h1>
+  <div class="controls">
+    <input type="number" id="value" placeholder="Enter a number">
+    <button onclick="insertNode()">Insert</button>
+    <button onclick="deleteNode()">Delete</button>
+    <button onclick="searchNode()">Search</button>
+  </div>
+  <div id="message"></div>
+  <div id="tree" class="tree"></div>
+
+  <script>
+    class TreeNode {
+      constructor(key) {
+        this.key = key;
+        this.left = null;
+        this.right = null;
+      }
+    }
+
+    class BinarySearchTree {
+      constructor() {
+        this.root = null;
+      }
+
+      insert(key) {
+        this.root = this._insert(this.root, key);
+      }
+
+      _insert(node, key) {
+        if (!node) return new TreeNode(key);
+        if (key < node.key) node.left = this._insert(node.left, key);
+        else if (key > node.key) node.right = this._insert(node.right, key);
+        return node;
+      }
+
+      search(key) {
+        return this._search(this.root, key);
+      }
+
+      _search(node, key) {
+        if (!node || node.key === key) return node;
+        if (key < node.key) return this._search(node.left, key);
+        return this._search(node.right, key);
+      }
+
+      delete(key) {
+        this.root = this._delete(this.root, key);
+      }
+
+      _delete(node, key) {
+        if (!node) return null;
+        if (key < node.key) node.left = this._delete(node.left, key);
+        else if (key > node.key) node.right = this._delete(node.right, key);
+        else {
+          if (!node.left) return node.right;
+          if (!node.right) return node.left;
+          node.key = this._minValue(node.right);
+          node.right = this._delete(node.right, node.key);
+        }
+        return node;
+      }
+
+      _minValue(node) {
+        while (node.left) node = node.left;
+        return node.key;
+      }
+    }
+
+    const bst = new BinarySearchTree();
+
+    function insertNode() {
+      const value = parseInt(document.getElementById("value").value);
+      if (!isNaN(value)) {
+        bst.insert(value);
+        showMessage(`Inserted ${value}`);
+        drawTree();
+      }
+    }
+
+    function deleteNode() {
+      const value = parseInt(document.getElementById("value").value);
+      if (!isNaN(value)) {
+        bst.delete(value);
+        showMessage(`Deleted ${value}`);
+        drawTree();
+      }
+    }
+
+    function searchNode() {
+      const value = parseInt(document.getElementById("value").value);
+      if (!isNaN(value)) {
+        const found = bst.search(value);
+        showMessage(found ? `${value} found in BST` : `${value} not found`);
+      }
+    }
+
+    function showMessage(msg) {
+      document.getElementById("message").innerText = msg;
+    }
+
+    function drawTree() {
+      const treeDiv = document.getElementById("tree");
+      treeDiv.innerHTML = "";
+      if (!bst.root) return;
+
+      const levels = [];
+      function traverse(node, depth, pos) {
+        if (!node) return;
+        if (!levels[depth]) levels[depth] = [];
+        levels[depth].push(node.key);
+        traverse(node.left, depth + 1);
+        traverse(node.right, depth + 1);
+      }
+      traverse(bst.root, 0);
+
+      levels.forEach(level => {
+        const levelDiv = document.createElement("div");
+        levelDiv.className = "level";
+        level.forEach(key => {
+          const nodeDiv = document.createElement("div");
+          nodeDiv.className = "node";
+          nodeDiv.innerText = key;
+          levelDiv.appendChild(nodeDiv);
+        });
+        treeDiv.appendChild(levelDiv);
+      });
+    }
+  </script>
+</body>
+</html>

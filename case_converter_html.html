@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Case Converter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f0f0;
+        }
+        canvas {
+            border: 1px solid #ccc;
+            background-color: #ffffff;
+        }
+        #controls {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+        }
+        input {
+            font-size: 16px;
+            padding: 5px;
+            width: 300px;
+        }
+        button {
+            font-size: 14px;
+            padding: 5px 10px;
+            margin: 5px;
+        }
+        #output {
+            margin-top: 10px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="controls">
+    <h2>Case Converter</h2>
+    <input type="text" id="inputBox" placeholder="Enter PascalCase or camelCase">
+    <br>
+    <button onclick="convertToSnake()">Convert to Snake Case</button>
+    <button onclick="convertToPascal()">Convert to Pascal Case</button>
+    <div id="output"></div>
+</div>
+
+<canvas id="canvas" width="600" height="400"></canvas>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Draw a background rectangle for styling
+    ctx.fillStyle = '#f0f0f0';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    function convertToSnake() {
+        const input = document.getElementById('inputBox').value;
+        let result = '';
+        for (let char of input) {
+            if (char === char.toUpperCase() && char.match(/[A-Z]/)) {
+                result += '_' + char.toLowerCase();
+            } else {
+                result += char;
+            }
+        }
+        result = result.replace(/^_+/, ''); // Remove leading underscores
+        document.getElementById('output').innerText = 'Snake Case: ' + result;
+    }
+
+    function convertToPascal() {
+        const input = document.getElementById('inputBox').value;
+        const words = input.split('_');
+        let result = words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('');
+        document.getElementById('output').innerText = 'Pascal Case: ' + result;
+    }
+</script>
+
+</body>
+</html>

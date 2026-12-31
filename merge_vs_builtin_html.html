@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merge Sort vs Built-in Sort</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; margin: 20px; }
+    .container { max-width: 700px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    h1 { text-align: center; }
+    button { padding: 10px; margin: 10px 0; width: 100%; background: #007BFF; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    pre { background: #f9f9f9; padding: 10px; border-radius: 5px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Merge Sort vs JavaScript Built-in Sort</h1>
+    <button onclick="runComparison()">Run Performance Test</button>
+    <pre id="output"></pre>
+  </div>
+
+  <script>
+    function mergeSort(array) {
+      if (array.length <= 1) return array;
+      const mid = Math.floor(array.length / 2);
+      const left = mergeSort(array.slice(0, mid));
+      const right = mergeSort(array.slice(mid));
+      return merge(left, right);
+    }
+
+    function merge(left, right) {
+      let result = [], i = 0, j = 0;
+      while (i < left.length && j < right.length) {
+        if (left[i] < right[j]) {
+          result.push(left[i]);
+          i++;
+        } else {
+          result.push(right[j]);
+          j++;
+        }
+      }
+      return result.concat(left.slice(i)).concat(right.slice(j));
+    }
+
+    function runComparison() {
+      const sizes = [1000, 10000, 50000];
+      let results = '';
+      sizes.forEach(size => {
+        const data = Array.from({length: size}, () => Math.floor(Math.random() * 1000000));
+
+        // Merge sort timing
+        let start = performance.now();
+        mergeSort([...data]);
+        let mergeTime = performance.now() - start;
+
+        // Built-in sort timing
+        start = performance.now();
+        [...data].sort((a, b) => a - b);
+        let builtinTime = performance.now() - start;
+
+        results += `Data size: ${size}\n`;
+        results += `Merge sort time: ${mergeTime.toFixed(3)} ms\n`;
+        results += `Built-in sort time: ${builtinTime.toFixed(3)} ms\n`;
+        results += '-----------------------------------\n';
+      });
+
+      document.getElementById('output').textContent = results;
+    }
+  </script>
+</body>
+</html>

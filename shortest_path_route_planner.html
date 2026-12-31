@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Route Planner</title>
+<style>
+    body { font-family: Arial, sans-serif; background-color: #f0f2f5; margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    .container { background: white; padding: 2rem; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); width: 400px; }
+    h1 { text-align: center; }
+    label, select, button { display: block; width: 100%; margin: 10px 0; }
+    button { padding: 0.5rem; background-color: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background-color: #45a049; }
+    .output { margin-top: 20px; background: #f9f9f9; padding: 10px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>Route Planner</h1>
+    <label for="start">Start Node:</label>
+    <select id="start">
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+        <option value="E">E</option>
+        <option value="F">F</option>
+    </select>
+
+    <label for="target">Target Node:</label>
+    <select id="target">
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+        <option value="E">E</option>
+        <option value="F">F</option>
+    </select>
+
+    <button onclick="calculatePath()">Find Shortest Path</button>
+    <div class="output" id="output"></div>
+</div>
+<script>
+const my_graph = {
+    'A': [['B', 5], ['C', 3], ['E', 11]],
+    'B': [['A', 5], ['C', 1], ['F', 2]],
+    'C': [['A', 3], ['B', 1], ['D', 1], ['E', 5]],
+    'D': [['C',1 ], ['E', 9], ['F', 3]],
+    'E': [['A', 11], ['C', 5], ['D', 9]],
+    'F': [['B', 2], ['D', 3]]
+};
+
+function shortest_path(graph, start, target='') {
+    let unvisited = Object.keys(graph);
+    let distances = {};
+    let paths = {};
+    unvisited.forEach(node => {
+        distances[node] = node === start ? 0 : Infinity;
+        paths[node] = [];
+    });
+    paths[start].push(start);
+
+    while(unvisited.length > 0){
+        let current = unvisited.reduce((a, b) => distances[a] < distances[b] ? a : b);
+        graph[current].forEach(([node, distance]) => {
+            if(distances[current] + distance < distances[node]){
+                distances[node] = distances[current] + distance;
+                paths[node] = [...paths[current], node];
+            }
+        });
+        unvisited = unvisited.filter(n => n !== current);
+    }
+
+    if(target){
+        return {distance: distances[target], path: paths[target]};
+    } else {
+        return {distances, paths};
+    }
+}
+
+function calculatePath(){
+    const start = document.getElementById('start').value;
+    const target = document.getElementById('target').value;
+    const result = shortest_path(my_graph, start, target);
+    document.getElementById('output').innerHTML = `Shortest path from ${start} to ${target}: <br>Distance: ${result.distance} <br>Path: ${result.path.join(' -> ')}`;
+}
+</script>
+</body>
+</html>

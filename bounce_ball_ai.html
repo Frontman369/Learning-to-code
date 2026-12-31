@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bounce Ball AI</title>
+  <style>
+    body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #111; }
+    canvas { background: #222; display: block; border: 2px solid #555; }
+    #score { position: absolute; top: 10px; left: 10px; color: #fff; font-family: sans-serif; font-size: 20px; }
+  </style>
+</head>
+<body>
+  <div id="score">Score: 0</div>
+  <canvas id="gameCanvas" width="800" height="600"></canvas>
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let score = 0;
+
+    const ball = {
+      x: canvas.width/2,
+      y: canvas.height/2,
+      radius: 10,
+      dx: 4,
+      dy: -4
+    };
+
+    const paddle = {
+      width: 100,
+      height: 10,
+      x: (canvas.width - 100) / 2,
+      y: canvas.height - 20,
+      speed: 6
+    };
+
+    const gems = [];
+    function spawnGem() {
+      const size = 8;
+      gems.push({ x: Math.random() * (canvas.width-2*size)+size, y: Math.random() * (canvas.height/2), r: size });
+    }
+    setInterval(spawnGem, 3000);
+
+    function drawBall() {
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+      ctx.fillStyle = "#0f0";
+      ctx.fill();
+      ctx.closePath();
+    }
+
+    function drawPaddle() {
+      ctx.fillStyle = "#09f";
+      ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+    }
+
+    function drawGems() {
+      ctx.fillStyle = "#ff0";
+      gems.forEach(g => {
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.r, 0, Math.PI*2);
+        ctx.fill();
+        ctx.closePath();
+      });
+    }
+
+    function update() {
+      // Move ball
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+
+      // Bounce walls
+      if(ball.x+ball.radius > canvas.width || ball.x-ball.radius < 0) ball.dx *= -1;
+      if(ball.y-ball.radius < 0) ball.dy *= -1;
+
+      // Bounce paddle
+      if(ball.y+ball.radius >= paddle.y && ball.x >= paddle.x && ball.x <= paddle.x+paddle.width) {
+        ball.dy *= -1;
+        score++;
+      }
+
+      // Out of bounds bottom -> reset
+      if(ball.y - ball.radius > canvas.height) {
+        ball.x = canvas.width/2;
+        ball.y = canvas.height/2;
+        ball.dy = -4;
+      }
+
+      // Check gem collision
+      for(let i=gems.length-1; i>=0; i--) {
+        const g = gems[i];
+        const dx = ball.x - g.x;
+        const dy = ball.y - g.y;
+        if(Math.sqrt(dx*dx+dy*dy) < ball.radius+g.r) {
+          gems.splice(i,1);
+          score += 5;
+        }
+      }
+
+      // AI controls paddle: track ball
+      const targetX = ball.x - paddle.width/2;
+      if(paddle.x < targetX) paddle.x += paddle.speed;
+      if(paddle.x > targetX) paddle.x -= paddle.speed;
+      if(paddle.x < 0) paddle.x = 0;
+      if(paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+
+      document.getElementById("score").innerText = "Score: "+score;
+    }
+
+    function draw() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      drawBall();
+      drawPaddle();
+      drawGems();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>

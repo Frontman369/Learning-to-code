@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delivery Route Optimizer</title>
+<style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin:0; }
+    .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); width: 500px; }
+    h1 { text-align: center; }
+    select, button { width: 100%; padding: 0.5rem; margin: 10px 0; border-radius: 6px; border: 1px solid #ccc; }
+    button { background-color: #28a745; color: white; border: none; cursor: pointer; }
+    button:hover { background-color: #218838; }
+    .output { margin-top: 20px; padding: 10px; background: #f1f1f1; border-radius: 6px; }
+    .map { margin-top: 20px; height: 300px; background: #d0e6f8; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #333; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>Delivery Route Optimizer</h1>
+    <label>Start Location:</label>
+    <select id="start">
+        <option value="Warehouse">Warehouse</option>
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+        <option value="E">E</option>
+    </select>
+
+    <label>Destination:</label>
+    <select id="target">
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
+        <option value="E">E</option>
+    </select>
+
+    <button onclick="calculateRoute()">Calculate Optimized Route</button>
+
+    <div class="output" id="output"></div>
+    <div class="map" id="map">Map Visualization</div>
+</div>
+
+<script>
+const city_graph = {
+    'Warehouse': [['A', 2], ['B', 5]],
+    'A': [['Warehouse',2], ['B', 2], ['C', 4]],
+    'B': [['Warehouse',5], ['A',2], ['C',1], ['D',7]],
+    'C': [['A',4], ['B',1], ['D',3], ['E',6]],
+    'D': [['B',7], ['C',3], ['E',1]],
+    'E': [['C',6], ['D',1]]
+};
+
+function shortestPath(graph, start, target='') {
+    let unvisited = Object.keys(graph);
+    let distances = {};
+    let paths = {};
+    unvisited.forEach(node => {
+        distances[node] = node === start ? 0 : Infinity;
+        paths[node] = [];
+    });
+    paths[start].push(start);
+
+    while(unvisited.length > 0){
+        let current = unvisited.reduce((a,b)=> distances[a]<distances[b]?a:b);
+        graph[current].forEach(([node, dist])=>{
+            if(distances[current]+dist < distances[node]){
+                distances[node] = distances[current]+dist;
+                paths[node] = [...paths[current], node];
+            }
+        });
+        unvisited = unvisited.filter(n=>n!==current);
+    }
+
+    if(target) return {distance: distances[target], path: paths[target]};
+    else return {distances, paths};
+}
+
+function calculateRoute(){
+    const start = document.getElementById('start').value;
+    const target = document.getElementById('target').value;
+    const result = shortestPath(city_graph, start, target);
+    document.getElementById('output').innerHTML = `Optimized route from ${start} to ${target}: <br>Distance: ${result.distance} units <br>Path: ${result.path.join(' -> ')}`;
+    document.getElementById('map').innerHTML = result.path.join(' → ');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minimalist Calculator</title>
+<style>
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+        background: #f0f0f0;
+        font-family: Arial, sans-serif;
+    }
+    .calculator {
+        background: #ffffff;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        width: 320px;
+        max-width: 95%;
+    }
+    .display {
+        width: 100%;
+        height: 60px;
+        background: #eaeaea;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 15px;
+        font-size: 2rem;
+        overflow-x: auto;
+    }
+    .buttons {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+    }
+    button {
+        padding: 20px;
+        font-size: 1.2rem;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+    button:hover {
+        background: #d0d0d0;
+    }
+    button.operator {
+        background: #ff9500;
+        color: white;
+    }
+    button.operator:hover {
+        background: #e08e00;
+    }
+    button.equal {
+        background: #34c759;
+        color: white;
+        grid-column: span 2;
+    }
+    button.equal:hover {
+        background: #28a745;
+    }
+    button.clear {
+        background: #ff3b30;
+        color: white;
+    }
+    button.clear:hover {
+        background: #e03228;
+    }
+</style>
+</head>
+<body>
+<div class="calculator">
+    <div id="display" class="display">0</div>
+    <div class="buttons">
+        <button class="clear">C</button>
+        <button class="operator">/</button>
+        <button class="operator">*</button>
+        <button class="operator">-</button>
+        <button>7</button>
+        <button>8</button>
+        <button>9</button>
+        <button class="operator">+</button>
+        <button>4</button>
+        <button>5</button>
+        <button>6</button>
+        <button class="equal">=</button>
+        <button>1</button>
+        <button>2</button>
+        <button>3</button>
+        <button>0</button>
+        <button>.</button>
+    </div>
+</div>
+<script>
+    const display = document.getElementById('display');
+    let currentInput = '';
+
+    document.querySelectorAll('button').forEach(button => {
+        button.addEventListener('click', () => {
+            const value = button.textContent;
+
+            if (button.classList.contains('clear')) {
+                currentInput = '';
+                display.textContent = '0';
+                return;
+            }
+
+            if (button.classList.contains('equal')) {
+                if (!currentInput) return;
+                // remove trailing operators
+                if (/[+\-*/.]$/.test(currentInput)) currentInput = currentInput.slice(0, -1);
+                try {
+                    // Use eval safely here for calculator input
+                    let result = eval(currentInput);
+                    display.textContent = isFinite(result) ? result : 'Error';
+                    currentInput = isFinite(result) ? result.toString() : '';
+                } catch {
+                    display.textContent = 'Error';
+                    currentInput = '';
+                }
+                return;
+            }
+
+            // prevent multiple operators in a row
+            if (['+', '-', '*', '/'].includes(value)) {
+                if (!currentInput && value !== '-') return;
+                if (/[+\-*/]$/.test(currentInput)) currentInput = currentInput.slice(0, -1);
+            }
+
+            // prevent multiple decimals in a number
+            const lastNumber = currentInput.split(/[+\-*/]/).pop();
+            if (value === '.' && lastNumber.includes('.')) return;
+
+            currentInput += value;
+            display.textContent = currentInput;
+        });
+    });
+</script>
+</body>
+</html>

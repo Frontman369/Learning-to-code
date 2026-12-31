@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sudoku Solver Interactive</title>
+<style>
+body { font-family: monospace; background: #f5f5f5; text-align: center; }
+input { width: 30px; text-align: center; margin: 1px; }
+.grid { display: inline-block; margin: 10px 0; }
+button { margin: 10px; padding: 8px 16px; cursor: pointer; }
+pre { background: #fff; display: block; margin: 10px auto; padding: 10px; width: 90%; max-width: 600px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Sudoku Solver Interactive</h1>
+<div class="grid" id="sudokuGrid"></div>
+<button onclick="solveSudoku()">Solve Sudoku</button>
+<pre id="output">Enter numbers (0 for empty) and click Solve Sudoku.</pre>
+<script>
+function createGrid() {
+    const gridContainer = document.getElementById('sudokuGrid');
+    gridContainer.innerHTML = '';
+    for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.min = 0;
+            input.max = 9;
+            input.id = `cell-${r}-${c}`;
+            input.value = 0;
+            gridContainer.appendChild(input);
+        }
+        gridContainer.appendChild(document.createElement('br'));
+    }
+}
+
+class SudokuBoard {
+    constructor(board) { this.board = board.map(row => row.slice()); }
+    findEmpty() { for (let r = 0; r < 9; r++) { for (let c = 0; c < 9; c++) if (this.board[r][c] === 0) return [r, c]; } return null; }
+    validInRow(row, num) { return !this.board[row].includes(num); }
+    validInCol(col, num) { for (let r = 0; r < 9; r++) if (this.board[r][col] === num) return false; return true; }
+    validInSquare(row, col, num) { let sr = Math.floor(row / 3) * 3; let sc = Math.floor(col / 3) * 3; for (let r = sr; r < sr + 3; r++) { for (let c = sc; c < sc + 3; c++) if (this.board[r][c] === num) return false; } return true; }
+    isValid(row, col, num) { return this.validInRow(row, num) && this.validInCol(col, num) && this.validInSquare(row, col, num); }
+    solve() { const empty = this.findEmpty(); if (!empty) return true; const [r, c] = empty; for (let num = 1; num <= 9; num++) { if (this.isValid(r, c, num)) { this.board[r][c] = num; if (this.solve()) return true; this.board[r][c] = 0; } } return false; }
+    toString() { return this.board.map(row => row.map(n => n === 0 ? '.' : n).join(' ')).join('\n'); }
+}
+
+function solveSudoku() {
+    const board = [];
+    for (let r = 0; r < 9; r++) {
+        const row = [];
+        for (let c = 0; c < 9; c++) {
+            const val = parseInt(document.getElementById(`cell-${r}-${c}`).value) || 0;
+            row.push(val);
+        }
+        board.push(row);
+    }
+    const sudoku = new SudokuBoard(board);
+    const output = document.getElementById('output');
+    if (sudoku.solve()) {
+        output.textContent = 'Solved Sudoku:\n' + sudoku.toString();
+    } else {
+        output.textContent = 'This Sudoku puzzle is unsolvable.';
+    }
+}
+
+createGrid();
+</script>
+</body>
+</html>

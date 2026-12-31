@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>All-in-One SaaS MVP</title>
+<style>
+  body { margin:0; font-family:Arial,sans-serif; background:#111; color:#fff; overflow:hidden; }
+  #controls { position:absolute; top:10px; left:50%; transform:translateX(-50%); text-align:center; z-index:10; }
+  input, button { font-size:14px; padding:5px; margin:3px; border-radius:5px; border:none; }
+  #output { margin-top:10px; font-size:16px; white-space:pre-wrap; }
+  canvas { position:absolute; top:0; left:0; }
+</style>
+</head>
+<body>
+<div id="controls">
+  <h2>All-in-One SaaS MVP Prototype</h2>
+  <div id="auth">
+    <input type="text" id="username" placeholder="Username">
+    <button onclick="login()">Login / Signup</button>
+  </div>
+  <div id="app" style="display:none;">
+    <h3>Utilities</h3>
+    <input type="text" id="caseInput" placeholder="PascalCase/camelCase">
+    <button onclick="convertToSnake()">Snake Case</button>
+    <br>
+    <input type="text" id="vigenereInput" placeholder="Text">
+    <input type="text" id="vigenereKey" placeholder="Key">
+    <button onclick="encryptText()">Encrypt</button>
+    <button onclick="decryptText()">Decrypt</button>
+    <br>
+    <input type="text" id="cardNumber" placeholder="Card Number">
+    <button onclick="verifyCard()">Verify Card</button>
+    <br>
+    <input type="number" id="expenseAmount" placeholder="Amount">
+    <input type="text" id="expenseCategory" placeholder="Category">
+    <button onclick="addExpense()">Add Expense</button>
+    <button onclick="showExpenses()">Show Expenses</button>
+    <div id="output"></div>
+  </div>
+</div>
+<canvas id="canvas"></canvas>
+<script>
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+const particles=[];
+class Particle{constructor(x,y,color){this.x=x;this.y=y;this.size=Math.random()*4+2;this.speedX=(Math.random()-0.5)*4;this.speedY=(Math.random()-0.5)*4;this.color=color;this.alpha=1;}update(){this.x+=this.speedX;this.y+=this.speedY;this.alpha-=0.02;}draw(){ctx.fillStyle=`rgba(${this.color},${this.alpha})`;ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();}}
+canvas.addEventListener('mousemove',e=>{for(let i=0;i<3;i++){let color=`${Math.floor(Math.random()*255)},${Math.floor(Math.random()*255)},${Math.floor(Math.random()*255)}`;particles.push(new Particle(e.clientX,e.clientY,color));}});
+function animate(){ctx.fillStyle='rgba(17,17,17,0.2)';ctx.fillRect(0,0,canvas.width,canvas.height);for(let i=particles.length-1;i>=0;i--){particles[i].update();particles[i].draw();if(particles[i].alpha<=0)particles.splice(i,1);}requestAnimationFrame(animate);}
+animate();
+window.addEventListener('resize',()=>{canvas.width=window.innerWidth;canvas.height=window.innerHeight;});
+
+// Local SaaS-like storage
+let currentUser='';
+const users={};
+function login(){const username=document.getElementById('username').value.trim();if(!username){alert('Enter username');return;}currentUser=username;if(!users[currentUser]){users[currentUser]={expenses:[],messages:[]};}document.getElementById('auth').style.display='none';document.getElementById('app').style.display='block';spawnParticles(currentUser);document.getElementById('output').innerText=`Welcome, ${currentUser}!`;}
+
+// Case Converter
+function convertToSnake(){let text=document.getElementById('caseInput').value;let result=text.split('').map(c=>c.match(/[A-Z]/)?'_'.concat(c.toLowerCase()):c).join('').replace(/^_+/,'');document.getElementById('output').innerText='Snake Case: '+result;spawnParticles(result);}
+
+// Vigenere Cipher
+const alphabet='abcdefghijklmnopqrstuvwxyz';
+function vigenere(message,key,direction=1){let key_index=0;let final_message='';message=message.toLowerCase();for(let char of message){if(!char.match(/[a-z]/)){final_message+=char;}else{let key_char=key[key_index%key.length];key_index++;let offset=alphabet.indexOf(key_char);let index=alphabet.indexOf(char);let new_index=(index+offset*direction+26)%26;final_message+=alphabet[new_index];}}return final_message;}
+function encryptText(){let msg=document.getElementById('vigenereInput').value;let key=document.getElementById('vigenereKey').value;let result=vigenere(msg,key,1);document.getElementById('output').innerText='Encrypted: '+result;spawnParticles(result);users[currentUser].messages.push({text:result,type:'encrypted'});}
+function decryptText(){let msg=document.getElementById('vigenereInput').value;let key=document.getElementById('vigenereKey').value;let result=vigenere(msg,key,-1);document.getElementById('output').innerText='Decrypted: '+result;spawnParticles(result);users[currentUser].messages.push({text:result,type:'decrypted'});}
+
+// Credit Card Validator
+function verifyCard(){let card=document.getElementById('cardNumber').value.replace(/[^0-9]/g,'');let sum=0;for(let i=0;i<card.length;i++){let digit=parseInt(card[card.length-1-i]);if(i%2===1){digit*=2;if(digit>=10)digit-=9;}sum+=digit;}document.getElementById('output').innerText=sum%10===0?'VALID CARD':'INVALID CARD';spawnParticles(card);}
+
+// Expense Tracker
+function addExpense(){let amt=parseFloat(document.getElementById('expenseAmount').value);let cat=document.getElementById('expenseCategory').value;users[currentUser].expenses.push({amount:amt,category:cat});document.getElementById('output').innerText='Expense Added';spawnParticles(cat);}
+function showExpenses(){let text='';let total=0;users[currentUser].expenses.forEach(e=>{text+=`Amount: ${e.amount}, Category: ${e.category}\n`;total+=e.amount;});text+='\nTotal: '+total;document.getElementById('output').innerText=text;spawnParticles('Total:'+total);}
+
+function spawnParticles(text){for(let i=0;i<text.length;i++){let color=`${Math.floor(Math.random()*255)},${Math.floor(Math.random()*255)},${Math.floor(Math.random()*255)}`;for(let j=0;j<3;j++){particles.push(new Particle(50+i*15,canvas.height/2+Math.random()*20,color));}}}
+</script>
+</body>
+</html>

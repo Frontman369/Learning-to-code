@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bounce Ball AI vs Human</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{background:#111;display:flex;align-items:center;justify-content:center}
+  #hud{position:fixed;top:10px;left:0;right:0;text-align:center;color:#fff;font:14px system-ui,ui-sans-serif}
+  canvas{background:#000;border:2px solid #fff;display:block}
+</style>
+</head>
+<body>
+<div id="hud">Player: <span id="pScore">0</span> | AI: <span id="aiScore">0</span></div>
+<canvas id="game" width="800" height="600"></canvas>
+<script>
+const CFG={paddleW:120,paddleH:15,playerSpeed:520,aiSpeed:460,aiReact:0.15,aiJitter:0.18,ballR:10,ballSpeed:520};
+const c=document.getElementById('game');const ctx=c.getContext('2d');const W=c.width,H=c.height;const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+let player={x:W/2-CFG.paddleW/2,y:H-CFG.paddleH-10,w:CFG.paddleW,h:CFG.paddleH};
+let ai={x:W/2-CFG.paddleW/2,y:10,w:CFG.paddleW,h:CFG.paddleH};
+let ball={x:W/2,y:H/2,vx:0,vy:0,r:CFG.ballR};
+let keys={},mouseX=null,touchX=null;let scores={p:0,ai:0};
+function serve(toPlayer){ball.x=W/2;ball.y=H/2;let ang=Math.PI*(0.22+Math.random()*0.56);let s=toPlayer?1:-1;let dir=Math.random()<0.5?1:-1;ball.vx=Math.cos(ang)*CFG.ballSpeed*dir;ball.vy=Math.sin(ang)*CFG.ballSpeed*s;}
+serve(true);
+function nrm(){const m=Math.hypot(ball.vx,ball.vy)||1;ball.vx=ball.vx/m*CFG.ballSpeed;ball.vy=ball.vy/m*CFG.ballSpeed;}
+function collide(p,fromTop){if(ball.x>p.x&&ball.x<p.x+p.w&&ball.y+ball.r>p.y&&ball.y-ball.r<p.y+p.h){ball.vy*=-1;ball.y=fromTop?p.y-ball.r:p.y+p.h+ball.r;let hit=(ball.x-(p.x+p.w/2))/(p.w/2);ball.vx+=hit*180; nrm();}}
+function update(dt){const px= (keys['arrowleft']||keys['a'])?-1:0;const nx=(keys['arrowright']||keys['d'])?1:0;player.x+= (px+nx)*CFG.playerSpeed*dt; if(mouseX!=null) player.x=mouseX-player.w/2; if(touchX!=null) player.x=touchX-player.w/2; player.x=clamp(player.x,0,W-player.w);
+let jitter=(Math.random()-0.5)*CFG.aiJitter*ai.w;let target=(ball.x-ai.w/2)+jitter;let dx=target-ai.x;let step=clamp(dx,-CFG.aiSpeed*dt,CFG.aiSpeed*dt);ai.x=clamp(ai.x+step,0,W-ai.w);
+ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+if(ball.x-ball.r<0){ball.x=ball.r;ball.vx*=-1;nrm();}
+if(ball.x+ball.r>W){ball.x=W-ball.r;ball.vx*=-1;nrm();}
+collide(player,true);collide(ai,false);
+if(ball.y-ball.r<0){scores.p++;document.getElementById('pScore').textContent=scores.p;serve(true);} 
+if(ball.y+ball.r>H){scores.ai++;document.getElementById('aiScore').textContent=scores.ai;serve(false);} }
+function render(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#0f0';ctx.fillRect(player.x,player.y,player.w,player.h);ctx.fillStyle='#f00';ctx.fillRect(ai.x,ai.y,ai.w,ai.h);ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();}
+let last=performance.now();function loop(t){let dt=Math.min(0.033,(t-last)/1000);last=t;update(dt);render();requestAnimationFrame(loop);}requestAnimationFrame(loop);
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+c.addEventListener('mousemove',e=>{mouseX=e.offsetX;});
+c.addEventListener('mouseleave',()=>{mouseX=null;});
+c.addEventListener('touchstart',e=>{const r=c.getBoundingClientRect();touchX=e.touches[0].clientX-r.left;},{passive:true});
+c.addEventListener('touchmove',e=>{const r=c.getBoundingClientRect();touchX=e.touches[0].clientX-r.left;},{passive:true});
+c.addEventListener('touchend',()=>{touchX=null;});
+</script>
+</body>
+</html>

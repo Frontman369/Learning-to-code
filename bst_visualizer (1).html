@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Manager (BST Powered)</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; padding: 20px; }
+    h1 { text-align: center; color: #333; }
+    .controls { text-align: center; margin-bottom: 20px; }
+    input, button { padding: 8px; margin: 5px; }
+    .contact-list { margin-top: 20px; background: #fff; padding: 15px; border-radius: 5px; box-shadow: 0 0 5px rgba(0,0,0,0.2); }
+    .contact { padding: 8px; border-bottom: 1px solid #ddd; }
+    .contact:last-child { border-bottom: none; }
+    .highlight { background: yellow; }
+  </style>
+</head>
+<body>
+  <h1>Contact Manager</h1>
+  <div class="controls">
+    <input type="text" id="name" placeholder="Enter name">
+    <input type="text" id="phone" placeholder="Enter phone">
+    <button onclick="addContact()">Add Contact</button>
+    <button onclick="deleteContact()">Delete Contact</button>
+    <button onclick="searchContact()">Search Contact</button>
+  </div>
+  <div id="message"></div>
+  <div id="contacts" class="contact-list"></div>
+
+  <script>
+    class ContactNode {
+      constructor(name, phone) {
+        this.name = name;
+        this.phone = phone;
+        this.left = null;
+        this.right = null;
+      }
+    }
+
+    class ContactBST {
+      constructor() {
+        this.root = null;
+      }
+
+      insert(name, phone) {
+        this.root = this._insert(this.root, name.toLowerCase(), phone);
+      }
+
+      _insert(node, name, phone) {
+        if (!node) return new ContactNode(name, phone);
+        if (name < node.name) node.left = this._insert(node.left, name, phone);
+        else if (name > node.name) node.right = this._insert(node.right, name, phone);
+        else node.phone = phone;
+        return node;
+      }
+
+      search(name) {
+        return this._search(this.root, name.toLowerCase());
+      }
+
+      _search(node, name) {
+        if (!node || node.name === name) return node;
+        if (name < node.name) return this._search(node.left, name);
+        return this._search(node.right, name);
+      }
+
+      delete(name) {
+        this.root = this._delete(this.root, name.toLowerCase());
+      }
+
+      _delete(node, name) {
+        if (!node) return null;
+        if (name < node.name) node.left = this._delete(node.left, name);
+        else if (name > node.name) node.right = this._delete(node.right, name);
+        else {
+          if (!node.left) return node.right;
+          if (!node.right) return node.left;
+          let minNode = this._minValueNode(node.right);
+          node.name = minNode.name;
+          node.phone = minNode.phone;
+          node.right = this._delete(node.right, minNode.name);
+        }
+        return node;
+      }
+
+      _minValueNode(node) {
+        while (node.left) node = node.left;
+        return node;
+      }
+
+      inorder() {
+        const result = [];
+        this._inorder(this.root, result);
+        return result;
+      }
+
+      _inorder(node, result) {
+        if (!node) return;
+        this._inorder(node.left, result);
+        result.push(node);
+        this._inorder(node.right, result);
+      }
+    }
+
+    const bst = new ContactBST();
+
+    function addContact() {
+      const name = document.getElementById("name").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      if (name && phone) {
+        bst.insert(name, phone);
+        showMessage(`Added/Updated: ${name}`);
+        renderContacts();
+      }
+    }
+
+    function deleteContact() {
+      const name = document.getElementById("name").value.trim();
+      if (name) {
+        bst.delete(name);
+        showMessage(`Deleted: ${name}`);
+        renderContacts();
+      }
+    }
+
+    function searchContact() {
+      const name = document.getElementById("name").value.trim();
+      const result = bst.search(name);
+      if (result) {
+        showMessage(`Found: ${result.name} - ${result.phone}`);
+        highlightContact(result.name);
+      } else {
+        showMessage(`${name} not found.`);
+      }
+    }
+
+    function showMessage(msg) {
+      document.getElementById("message").innerText = msg;
+    }
+
+    function renderContacts() {
+      const contactsDiv = document.getElementById("contacts");
+      contactsDiv.innerHTML = "";
+      const contacts = bst.inorder();
+      contacts.forEach(contact => {
+        const div = document.createElement("div");
+        div.className = "contact";
+        div.id = `contact-${contact.name}`;
+        div.textContent = `${contact.name} - ${contact.phone}`;
+        contactsDiv.appendChild(div);
+      });
+    }
+
+    function highlightContact(name) {
+      document.querySelectorAll(".contact").forEach(c => c.classList.remove("highlight"));
+      const el = document.getElementById(`contact-${name.toLowerCase()}`);
+      if (el) el.classList.add("highlight");
+    }
+  </script>
+</body>
+</html>

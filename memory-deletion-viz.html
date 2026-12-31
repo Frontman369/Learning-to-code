@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Deletion Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95em;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            min-width: 200px;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-write {
+            background: #48bb78;
+            color: white;
+        }
+        
+        .btn-write:hover {
+            background: #38a169;
+            transform: translateY(-2px);
+        }
+        
+        .btn-delete {
+            background: #f56565;
+            color: white;
+        }
+        
+        .btn-delete:hover {
+            background: #e53e3e;
+            transform: translateY(-2px);
+        }
+        
+        .btn-overwrite {
+            background: #ed8936;
+            color: white;
+        }
+        
+        .btn-overwrite:hover {
+            background: #dd6b20;
+            transform: translateY(-2px);
+        }
+        
+        .memory-container {
+            background: #1a202c;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            min-height: 200px;
+        }
+        
+        .memory-block {
+            display: inline-block;
+            margin: 4px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            transition: all 0.3s;
+            position: relative;
+        }
+        
+        .memory-block.active {
+            background: #48bb78;
+            color: white;
+            border: 2px solid #38a169;
+        }
+        
+        .memory-block.deleted {
+            background: #2d3748;
+            color: #718096;
+            border: 2px dashed #f56565;
+            opacity: 0.7;
+        }
+        
+        .memory-block.overwritten {
+            background: #ed8936;
+            color: white;
+            border: 2px solid #dd6b20;
+            animation: overwrite 0.5s;
+        }
+        
+        @keyframes overwrite {
+            0% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .legend-box {
+            width: 30px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        
+        .info-panel {
+            background: #edf2f7;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+        
+        .info-panel h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .info-panel p {
+            line-height: 1.6;
+            color: #4a5568;
+            margin-bottom: 10px;
+        }
+        
+        .status {
+            background: #bee3f8;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-weight: 600;
+            color: #2c5282;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 Memory Deletion Visualization</h1>
+        <p class="subtitle">Understanding why "deleted" data isn't really gone</p>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-box" style="background: #48bb78; border: 2px solid #38a169;"></div>
+                <span>Active Data</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-box" style="background: #2d3748; border: 2px dashed #f56565; opacity: 0.7;"></div>
+                <span>"Deleted" (still readable!)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-box" style="background: #ed8936; border: 2px solid #dd6b20;"></div>
+                <span>Overwritten</span>
+            </div>
+        </div>
+        
+        <div class="status" id="status">Ready to demonstrate</div>
+        
+        <div class="controls">
+            <input type="text" id="dataInput" placeholder="Enter text to write to memory (e.g., 'SECRET')">
+            <button class="btn-write" onclick="writeData()">Write to Memory</button>
+            <button class="btn-delete" onclick="deleteData()">Delete (Mark as Free)</button>
+            <button class="btn-overwrite" onclick="overwriteData()">Overwrite with New Data</button>
+        </div>
+        
+        <div class="memory-container" id="memory"></div>
+        
+        <div class="info-panel">
+            <h3>💡 Key Concepts from CS50 Cyber Security:</h3>
+            <p><strong>1. Deletion is just a flag:</strong> When you "delete" a file, the operating system simply marks that space as available for reuse. The actual binary data (0s and 1s) remains intact in memory/disk.</p>
+            <p><strong>2. Data persists until overwritten:</strong> The "deleted" data stays readable until new data is written over those exact memory locations. This is why forensic tools can recover "deleted" files.</p>
+            <p><strong>3. Security implications:</strong> This is why Edward Snowden's revelations were so significant - data you thought was deleted can be recovered. This is also why secure deletion tools overwrite data multiple times with random patterns.</p>
+            <p><strong>4. Real-world analogy:</strong> Think of it like erasing a whiteboard by just removing the label "important" - the writing is still there until you physically wipe it clean and write something new.</p>
+        </div>
+    </div>
+
+    <script>
+        let memoryData = [];
+        
+        function writeData() {
+            const input = document.getElementById('dataInput').value;
+            if (!input) {
+                updateStatus('Please enter some text first!');
+                return;
+            }
+            
+            memoryData = input.split('').map(char => ({
+                char: char,
+                binary: char.charCodeAt(0).toString(2).padStart(8, '0'),
+                status: 'active'
+            }));
+            
+            updateStatus(`✅ Wrote "${input}" to memory. Binary data is stored in memory blocks.`);
+            renderMemory();
+        }
+        
+        function deleteData() {
+            if (memoryData.length === 0) {
+                updateStatus('No data in memory to delete!');
+                return;
+            }
+            
+            memoryData.forEach(block => {
+                if (block.status === 'active') {
+                    block.status = 'deleted';
+                }
+            });
+            
+            updateStatus('⚠️ Data "deleted" - but notice the binary values are STILL THERE! Just marked as "free space".');
+            renderMemory();
+        }
+        
+        function overwriteData() {
+            if (memoryData.length === 0) {
+                updateStatus('No data in memory!');
+                return;
+            }
+            
+            const hasDeleted = memoryData.some(block => block.status === 'deleted');
+            if (!hasDeleted) {
+                updateStatus('Delete some data first to see overwriting in action!');
+                return;
+            }
+            
+            memoryData.forEach(block => {
+                if (block.status === 'deleted') {
+                    const randomChar = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+                    block.char = randomChar;
+                    block.binary = randomChar.charCodeAt(0).toString(2).padStart(8, '0');
+                    block.status = 'overwritten';
+                }
+            });
+            
+            updateStatus('🔄 New data written over "deleted" space. NOW the old data is truly gone!');
+            renderMemory();
+        }
+        
+        function renderMemory() {
+            const memoryDiv = document.getElementById('memory');
+            memoryDiv.innerHTML = '';
+            
+            memoryData.forEach((block, index) => {
+                const blockDiv = document.createElement('div');
+                blockDiv.className = `memory-block ${block.status}`;
+                blockDiv.innerHTML = `
+                    <div style="font-weight: bold;">${block.char}</div>
+                    <div style="font-size: 11px;">${block.binary}</div>
+                `;
+                blockDiv.title = `Character: ${block.char}, Binary: ${block.binary}, Status: ${block.status}`;
+                memoryDiv.appendChild(blockDiv);
+            });
+        }
+        
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+    </script>
+</body>
+</html>

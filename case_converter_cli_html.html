@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Case Converter CLI</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; color: #111; }
+input, button, select { font-size: 14px; padding: 5px; margin: 5px; }
+#output { margin-top: 10px; font-weight: bold; }
+</style>
+</head>
+<body>
+<h2>Case Converter</h2>
+<input type="text" id="inputText" placeholder="Enter text">
+<select id="targetCase">
+  <option value="snake">snake_case</option>
+  <option value="camel">camelCase</option>
+  <option value="pascal">PascalCase</option>
+</select>
+<button onclick="convertCase()">Convert</button>
+<div id="output"></div>
+
+<script>
+function toSnakeCase(text){
+    return text.split('').map(c => /[A-Z]/.test(c) ? '_'+c.toLowerCase() : c).join('').replace(/^_+/,'');
+}
+
+function toCamelCase(text){
+    return text.split('_').map((word,i)=> i===0 ? word : word.charAt(0).toUpperCase()+word.slice(1)).join('');
+}
+
+function toPascalCase(text){
+    return text.split('_').map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join('');
+}
+
+function convertCase(){
+    const text = document.getElementById('inputText').value;
+    const target = document.getElementById('targetCase').value;
+    let result = '';
+    if(target==='snake') result = toSnakeCase(text);
+    else if(target==='camel') result = toCamelCase(text);
+    else if(target==='pascal') result = toPascalCase(text);
+    document.getElementById('output').innerText = result;
+}
+</script>
+</body>
+</html>

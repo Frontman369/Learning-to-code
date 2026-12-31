@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Premium Bounce — AI vs Human</title>
+<style>
+  :root{--bg:#0b0f1a;--panel:#111827;--ink:#e5e7eb;--muted:#94a3b8;--accent:#60a5fa;--danger:#fb7185;--ok:#22c55e}
+  html,body{height:100%;margin:0;background:radial-gradient(1200px 800px at 50% -20%,#0f172a,#0b0f1a)}
+  body{display:flex;align-items:center;justify-content:center;color:var(--ink);font:15px ui-sans-serif,system-ui}
+  .wrap{display:flex;flex-direction:column;gap:10px;align-items:center}
+  .hud{display:flex;gap:10px;align-items:center;justify-content:center;background:rgba(17,24,39,.9);border:1px solid #1f2937;border-radius:14px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .btn{appearance:none;border:1px solid #334155;background:#0f172a;color:var(--ink);padding:8px 12px;border-radius:12px;cursor:pointer;transition:.15s transform,.15s opacity}
+  .btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .seg{display:flex;gap:6px;background:#0b1220;border:1px solid #243047;border-radius:12px;padding:4px}
+  .seg button{background:transparent;border:none;color:var(--muted);padding:6px 10px;border-radius:10px;cursor:pointer}
+  .seg button.active{background:#0d1b2a;color:var(--ink);box-shadow:inset 0 0 0 1px #1e293b}
+  canvas{display:block;background:linear-gradient(180deg,#020617,#0a0f1c);border-radius:18px;box-shadow:0 16px 60px rgba(0,0,0,.5), inset 0 0 0 1px #0f172a}
+  .overlay{position:absolute;inset:0;display:grid;place-items:center}
+  .card{pointer-events:auto;min-width:280px;background:#0b1220;border:1px solid #1f2a3a;border-radius:16px;padding:16px 18px;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.45)}
+  .title{font-weight:700;letter-spacing:.2px}
+  .sub{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud" role="toolbar" aria-label="Controls">
+    <div class="seg" aria-label="Difficulty">
+      <button id="m-ez">Easy</button>
+      <button id="m-md" class="active">Medium</button>
+      <button id="m-hd">Hard</button>
+    </div>
+    <button class="btn" id="pause">Pause</button>
+    <button class="btn" id="restart">Restart</button>
+    <button class="btn" id="mute">Mute</button>
+    <div style="min-width:160px;text-align:center">Score <span id="hs">0</span> — <span id="as">0</span></div>
+  </div>
+  <div style="position:relative">
+    <canvas id="cv" width="960" height="600"></canvas>
+    <div class="overlay" id="ol" aria-hidden="true" style="display:none">
+      <div class="card">
+        <div class="title" style="font-size:18px">Premium Bounce</div>
+        <div class="sub" style="margin:6px 0 12px">AI vs Human. Move: ←/→ or A/D, mouse, or touch. First to 11 wins.</div>
+        <button class="btn" id="play">Play</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+const CV=document.getElementById('cv');
+const CT=CV.getContext('2d');
+const OL=document.getElementById('ol');
+const BTN_PLAY=document.getElementById('play');
+const BTN_PAUSE=document.getElementById('pause');
+const BTN_RST=document.getElementById('restart');
+const BTN_MUTE=document.getElementById('mute');
+const HS=document.getElementById('hs');
+const AS=document.getElementById('as');
+const M_EZ=document.getElementById('m-ez');
+const M_MD=document.getElementById('m-md');
+const M_HD=document.getElementById('m-hd');
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const RND=(a,b)=>a+Math.random()*(b-a);
+const DPR=()=>Math.min(2,window.devicePixelRatio||1);
+const MODES={
+  easy:{aiSpeed:520,aiErr:110,aiLook:0.55,ball:420,pSpeed:900},
+  medium:{aiSpeed:760,aiErr:62,aiLook:0.85,ball:520,pSpeed:980},
+  hard:{aiSpeed:1000,aiErr:24,aiLook:1.25,ball:620,pSpeed:1050}
+};
+let mode='medium';
+let muted=false;
+let paused=false;
+let started=false;
+let last=performance.now();
+let width=960,height=600,scale=1;
+const WORLD={W:960,H:600,padW:140,padH:16,ballR:10};
+const input={keys:{},mouseX:null,touchX:null};
+const audio=(function(){let ctx;const ensure=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());const beep=(f=440,d=.06,t='sine',g=.03)=>{if(muted)return;ensure();const T=ctx.currentTime;const o=ctx.createOscillator();const G=ctx.createGain();o.type=t;o.frequency.value=f;G.gain.value=g;o.connect(G).connect(ctx.destination);o.start(T);o.stop(T+d)};return{hit:()=>beep(880,.04,'square',.02),wall:()=>beep(520,.03,'sine',.02),score:()=>beep(260,.12,'sawtooth',.03)}})();
+const game={p:{x:WORLD.W/2-WORLD.padW/2,y:WORLD.H-28,w:WORLD.padW,h:WORLD.padH,tx:WORLD.W/2-WORLD.padW/2},a:{x:WORLD.W/2-WORLD.padW/2,y:12,w:WORLD.padW,h:WORLD.padH,tx:WORLD.W/2-WORLD.padW/2},b:{x:WORLD.W/2,y:WORLD.H/2,vx:0,vy:0,r:WORLD.ballR,trail:[]},hs:0,as:0,target:11};
+function serve(dir){
+  const m=MODES[mode];
+  const ang=(dir>0?RND(-1.0,-0.3):RND(0.3,1.0));
+  game.b.x=WORLD.W/2;game.b.y=WORLD.H/2;
+  game.b.vx=Math.cos(ang)*m.ball;game.b.vy=Math.sin(ang)*m.ball;
+  game.b.trail.length=0
+}
+function resize(){const dpr=DPR();const maxW=Math.min(1000,window.innerWidth-24);const aspect=WORLD.W/WORLD.H;width=Math.round(maxW);height=Math.round(width/aspect);scale=width/WORLD.W;CV.style.width=width+'px';CV.style.height=height+'px';CV.width=Math.round(width*dpr);CV.height=Math.round(height*dpr);CT.setTransform(scale*dpr,0,0,scale*dpr,0,0)}
+window.addEventListener('resize',()=>resize());resize();
+function setOverlay(show){if(show){OL.style.display='grid';OL.setAttribute('aria-hidden','false');}else{OL.style.display='none';OL.setAttribute('aria-hidden','true');}}
+function setMode(next){mode=next;M_EZ.classList.toggle('active',mode==='easy');M_MD.classList.toggle('active',mode==='medium');M_HD.classList.toggle('active',mode==='hard');serve(Math.random()<0.5?1:-1)}
+M_EZ.onclick=()=>{setMode('easy')};M_MD.onclick=()=>{setMode('medium')};M_HD.onclick=()=>{setMode('hard')};
+BTN_PLAY&&(BTN_PLAY.onclick=()=>{started=true;paused=false;setOverlay(false);serve(Math.random()<0.5?1:-1)});
+BTN_PAUSE.onclick=()=>{if(!started){started=true;setOverlay(false);serve(1)}paused=!paused};
+BTN_RST.onclick=()=>{game.hs=0;game.as=0;HS.textContent=0;AS.textContent=0;serve(Math.random()<0.5?1:-1);started=true;paused=false;setOverlay(false)};
+BTN_MUTE.onclick=()=>{muted=!muted;BTN_MUTE.textContent=muted?'Unmute':'Mute'};
+window.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();if(k==='p'){paused=!paused;return}input.keys[k]=true});
+window.addEventListener('keyup',e=>{const k=(e.key||'').toLowerCase();input.keys[k]=false});
+CV.addEventListener('mousemove',e=>{const r=CV.getBoundingClientRect();input.mouseX=(e.clientX-r.left)/r.width*WORLD.W});
+CV.addEventListener('mouseleave',()=>{input.mouseX=null});
+CV.addEventListener('touchstart',e=>{const r=CV.getBoundingClientRect();input.touchX=(e.touches[0].clientX-r.left)/r.width*WORLD.W},{passive:true});
+CV.addEventListener('touchmove',e=>{const r=CV.getBoundingClientRect();input.touchX=(e.touches[0].clientX-r.left)/r.width*WORLD.W},{passive:true});
+CV.addEventListener('touchend',()=>{input.touchX=null});
+function updatePlayer(dt){const m=MODES[mode];let x=game.p.x;const l=(input.keys['arrowleft']||input.keys['a'])?1:0;const r=(input.keys['arrowright']||input.keys['d'])?1:0;x+=(r-l)*m.pSpeed*dt;if(input.mouseX!=null)x=lerp(x,input.mouseX-game.p.w/2,0.5);if(input.touchX!=null)x=input.touchX-game.p.w/2;game.p.x=clamp(x,0,WORLD.W-game.p.w)}
+function predictX(x,y,vx,vy,yTarget){let px=x,py=y,vx2=vx,vy2=vy;const dt=1/240;let steps=0;while(steps<2000){px+=vx2*dt;py+=vy2*dt;if(px<0){px=-px;vx2*=-1}if(px>WORLD.W){px=2*WORLD.W-px;vx2*=-1}if((vy2<0&&py<=yTarget)||(vy2>0&&py>=yTarget))break;steps++}return px}
+function updateAI(dt){const m=MODES[mode];const looking=game.b.vy<0?1:0;const aim=predictX(game.b.x,game.b.y,game.b.vx,game.b.vy,game.a.y+game.a.h+game.b.r*2);const err=(Math.random()*2-1)*m.aiErr;const target=looking?aim+err-game.a.w/2:WORLD.W/2-game.a.w/2;const cx=game.a.x;const dx=target-cx;const step=m.aiSpeed*dt;game.a.x=clamp(cx+clamp(dx,-step,step),0,WORLD.W-game.a.w)}
+function updateBall(dt){const m=MODES[mode];const b=game.b;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x-b.r<0){b.x=b.r;b.vx*=-1;audio.wall()}if(b.x+b.r>WORLD.W){b.x=WORLD.W-b.r;b.vx*=-1;audio.wall()}const pb=game.p;if(b.vy>0&&b.y+b.r>=pb.y&&b.x>pb.x&&b.x<pb.x+pb.w){b.y=pb.y-b.r;const norm=(b.x-(pb.x+pb.w/2))/(pb.w/2);const ang=(-Math.PI/2)+norm*0.85;b.vx=Math.cos(ang)*m.ball;b.vy=Math.sin(ang)*m.ball;audio.hit()}const ab=game.a;if(b.vy<0&&b.y-b.r<=ab.y+ab.h&&b.x>ab.x&&b.x<ab.x+ab.w){b.y=ab.y+ab.h+b.r;const norm=(b.x-(ab.x+ab.w/2))/(ab.w/2);const ang=(Math.PI/2)+norm*0.85;b.vx=Math.cos(ang)*m.ball;b.vy=Math.sin(ang)*m.ball;audio.hit()}if(b.y-b.r<0){game.hs++;HS.textContent=game.hs;audio.score();serve(1);checkGameOver()}if(b.y+b.r>WORLD.H){game.as++;AS.textContent=game.as;audio.score();serve(-1);checkGameOver()}b.trail.unshift({x:b.x,y:b.y,life:220});if(b.trail.length>64)b.trail.length=64;for(let i=b.trail.length-1;i>=0;i--){b.trail[i].life-=dt*1000;if(b.trail[i].life<=0)b.trail.pop();else break}}
+function checkGameOver(){if(game.hs>=game.target||game.as>=game.target){paused=true;started=false;setOverlay(true);BTN_PLAY.textContent='Play Again'}}
+function drawRoundedRect(x,y,w,h,r){CT.beginPath();CT.moveTo(x+r,y);CT.arcTo(x+w,y,x+w,y+h,r);CT.arcTo(x+w,y+h,x,y+h,r);CT.arcTo(x,y+h,x,y,r);CT.arcTo(x,y,x+w,y,r);CT.closePath()}
+function render(){CT.clearRect(0,0,WORLD.W,WORLD.H);CT.save();drawRoundedRect(10,10,WORLD.W-20,WORLD.H-20,18);CT.strokeStyle='#0f1a2b';CT.lineWidth=4;CT.stroke();CT.restore();const g=CT.createLinearGradient(0,game.p.y-8,0,game.p.y+game.p.h+8);g.addColorStop(0,'#93c5fd');g.addColorStop(1,'#e2e8f0');CT.fillStyle=g;drawRoundedRect(game.p.x,game.p.y,game.p.w,game.p.h,10);CT.fill();const ga=CT.createLinearGradient(0,game.a.y-8,0,game.a.y+game.a.h+8);ga.addColorStop(0,'#fca5a5');ga.addColorStop(1,'#fecaca');CT.fillStyle=ga;drawRoundedRect(game.a.x,game.a.y,game.a.w,game.a.h,10);CT.fill();for(let i=game.b.trail.length-1;i>=0;i--){const t=game.b.trail[i];const alpha=t.life/220;CT.globalAlpha=alpha*0.4;CT.beginPath();CT.arc(t.x,t.y,game.b.r*(0.8+0.2*alpha),0,Math.PI*2);CT.fillStyle='#60a5fa';CT.fill()}CT.globalAlpha=1;CT.shadowColor='rgba(96,165,250,.6)';CT.shadowBlur=15;CT.beginPath();CT.arc(game.b.x,game.b.y,game.b.r,0,Math.PI*2);CT.fillStyle='#93c5fd';CT.fill();CT.shadowBlur=0;CT.shadowColor='transparent';CT.fillStyle='#94a3b8';CT.font='14px ui-sans-serif,system-ui';CT.textBaseline='top';CT.fillText('Player',16,WORLD.H-28);CT.fillText('AI',16,18)}
+function tick(t){const dt=Math.max(0,Math.min(0.033,(t-last)/1000));last=t;if(started&&!paused){updatePlayer(dt);updateAI(dt);updateBall(dt)}render();requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+serve(1);
+setOverlay(true);
+</script>
+</body>
+</html>

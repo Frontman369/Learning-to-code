@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Puzzle Generator / Treasure Hunt Tool</title>
+<style>
+  /* General styles */
+  body { font-family: Arial, sans-serif; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  h1 { text-align: center; margin: 1rem; }
+  .banner { background-color: #ffdddd; padding: 1rem; text-align: center; font-weight: bold; }
+  .container { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem; }
+  label { display: block; margin: 0.5rem 0 0.2rem; }
+  input, textarea, select, button { width: 100%; padding: 0.5rem; margin-bottom: 0.5rem; }
+  button { cursor: pointer; }
+  .puzzle-output, .solver { background: #f9f9f9; padding: 1rem; border-radius: 6px; min-height: 300px; overflow-y: auto; }
+  pre { background: #eee; padding: 0.5rem; border-radius: 4px; }
+  .step { margin-bottom: 0.5rem; }
+  .highlight { color: blue; font-weight: bold; }
+  @media(max-width: 800px){ .container { grid-template-columns: 1fr; }}
+</style>
+</head>
+<body>
+
+<!-- README: 
+Interactive Puzzle Generator using Vigenère Cipher + Luhn checks.
+Usage: Enter plaintext and key, choose options, generate puzzle.
+Export or solve puzzle using built-in tools.
+All numbers are synthetic; do NOT use real card data.
+-->
+
+<h1>Interactive Puzzle Generator / Treasure Hunt</h1>
+<div class="banner">Educational only. Do NOT input real card numbers. Any Luhn numbers shown are synthetic test strings.</div>
+<div class="container">
+
+  <!-- Left Column: Generator -->
+  <div>
+    <h2>Puzzle Generator</h2>
+    <label for="plainText">Plain clue text:</label>
+    <textarea id="plainText" rows="5" placeholder="Enter clue here..."></textarea>
+
+    <label for="cipherKey">Cipher key (single word):</label>
+    <input type="text" id="cipherKey" placeholder="Key">
+
+    <label>Cipher direction:</label>
+    <input type="radio" id="encrypt" name="direction" value="encrypt" checked> <label for="encrypt">Encrypt</label>
+    <input type="radio" id="decrypt" name="direction" value="decrypt"> <label for="decrypt">Decrypt</label>
+
+    <label><input type="checkbox" id="embedLuhn"> Embed Luhn check</label>
+    <select id="luhnValidity">
+      <option value="valid">Valid</option>
+      <option value="invalid">Invalid</option>
+    </select>
+
+    <button id="generateBtn">Generate puzzle</button>
+    <button id="exportBtn">Export puzzle</button>
+
+    <h3>Examples</h3>
+    <button class="exampleBtn" data-text="mrttaqrhknsw ih puggrur" data-key="happycoding">Load Example 1</button>
+    <button class="exampleBtn" data-text="ghp qxfuwrj" data-key="key123">Load Example 2</button>
+    <button class="exampleBtn" data-text="uijt jt b uftu" data-key="secret">Load Example 3</button>
+  </div>
+
+  <!-- Right Column: Solver / Preview -->
+  <div>
+    <h2>Puzzle / Solver</h2>
+    <div class="puzzle-output" id="puzzleDisplay">Puzzle will appear here.</div>
+
+    <h3>Decrypt / Solve</h3>
+    <label for="solverKey">Enter key:</label>
+    <input type="text" id="solverKey" placeholder="Key for decryption">
+    <button id="decryptBtn">Attempt Decryption</button>
+    <div id="decryptedOutput"></div>
+
+    <h3>Luhn Validator</h3>
+    <label for="luhnInput">Enter Luhn number:</label>
+    <input type="text" id="luhnInput" placeholder="Digits only, max 19">
+    <button id="luhnCheckBtn">Validate Luhn</button>
+    <div id="luhnSteps"></div>
+  </div>
+
+</div>
+
+<script>
+// ===================== VIGENERE CIPHER FUNCTIONS =====================
+function vigenereEncrypt(plaintext, key) {
+  key = key.toUpperCase();
+  let ciphertext = '', j = 0;
+  for(let i=0;i<plaintext.length;i++){
+    let c = plaintext[i];
+    if(/[a-zA-Z]/.test(c)){
+      let code = ((c.toUpperCase().charCodeAt(0)-65) + (key[j % key.length].charCodeAt(0)-65)) % 26 + 65;
+      ciphertext += c === c.toUpperCase()? String.fromCharCode(code) : String.fromCharCode(code).toLowerCase();
+      j++;
+    } else ciphertext += c;
+  }
+  return ciphertext;
+}
+
+function vigenereDecrypt(ciphertext, key) {
+  key = key.toUpperCase();
+  let plaintext = '', j=0;
+  for(let i=0;i<ciphertext.length;i++){
+    let c = ciphertext[i];
+    if(/[a-zA-Z]/.test(c)){
+      let code = ((c.toUpperCase().charCodeAt(0)-65) - (key[j % key.length].charCodeAt(0)-65) +26)%26 +65;
+      plaintext += c===c.toUpperCase()? String.fromCharCode(code) : String.fromCharCode(code).toLowerCase();
+      j++;
+    } else plaintext += c;
+  }
+  return plaintext;
+}
+
+// ===================== LUHN GENERATOR =====================
+function generateLuhnNumber(length=16, valid=true){
+  let arr=[];
+  for(let i=0;i<length-1;i++) arr.push(Math.floor(Math.random()*10));
+  let sum = 0;
+  for(let i=0;i<length-1;i++){
+    let val = arr[length-2-i];
+    if(i%2===0) val*=2;
+    if(val>9) val-=9;
+    sum+=val;
+  }
+  let check = (10 - (sum %10))%10;
+  arr.push(valid? check : (check+1)%10);
+  return arr.join('');
+}
+
+// ===================== LUHN VALIDATOR =====================
+function luhnValidate(number){
+  if(number.length>19) return {valid:false, steps:["Number too long (>19)"]};
+  let steps=[];
+  let arr=number.split('').map(n=>parseInt(n));
+  let sum=0;
+  for(let i=arr.length-1;i>=0;i--){
+    let val = arr[i];
+    if((arr.length-1-i)%2===1){
+      val*=2;
+      if(val>9) val-=9;
+    }
+    sum+=val;
+    steps.push(`<div class=\"step\">Index ${i}: <span class=\"highlight\">${arr[i]}</span> -> ${val}, running sum ${sum}</div>`);
+  }
+  return {valid: sum%10===0, steps: steps.reverse()};
+}
+
+// ===================== UI LOGIC =====================
+const plainText = document.getElementById('plainText');
+const cipherKey = document.getElementById('cipherKey');
+const generateBtn = document.getElementById('generateBtn');
+const puzzleDisplay = document.getElementById('puzzleDisplay');
+const exportBtn = document.getElementById('exportBtn');
+const decryptBtn = document.getElementById('decryptBtn');
+const solverKey = document.getElementById('solverKey');
+const decryptedOutput = document.getElementById('decryptedOutput');
+const embedLuhn = document.getElementById('embedLuhn');
+const luhnValidity = document.getElementById('luhnValidity');
+const luhnInput = document.getElementById('luhnInput');
+const luhnCheckBtn = document.getElementById('luhnCheckBtn');
+const luhnSteps = document.getElementById('luhnSteps');
+
+let currentPuzzle = {};
+
+// Generate Puzzle
+generateBtn.onclick = ()=>{
+  let text = plainText.value.trim();
+  let key = cipherKey.value.trim();
+  if(!text||!key){ alert('Enter text and key'); return; }
+  let direction = document.querySelector('input[name="direction"]:checked').value;
+  let result = direction==='encrypt'? vigenereEncrypt(text,key) : vigenereDecrypt(text,key);
+
+  // Embed Luhn
+  if(embedLuhn.checked){
+    let luhnNum = generateLuhnNumber(16,luhnValidity.value==='valid');
+    result += ` [${luhnNum}]`;
+  }
+
+  puzzleDisplay.innerHTML = `<pre>${result}</pre>`;
+  currentPuzzle = {text: result, key:key, direction:direction};
+};
+
+// Export Puzzle
+exportBtn.onclick = ()=>{
+  let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentPuzzle));
+  let dlAnchor = document.createElement('a');
+  dlAnchor.setAttribute("href", dataStr);
+  dlAnchor.setAttribute("download", "puzzle.json");
+  dlAnchor.click();
+};
+
+// Decrypt Solver
+decryptBtn.onclick = ()=>{
+  let key = solverKey.value.trim();
+  if(!currentPuzzle.text || !key){ alert('Load puzzle and enter key'); return; }
+  let textOnly = currentPuzzle.text.replace(/\[\d+\]/,'').trim();
+  let decrypted = vigenereDecrypt(textOnly,key);
+  decryptedOutput.innerHTML = `<pre>${decrypted}</pre>`;
+};
+
+// Luhn Validation
+luhnCheckBtn.onclick = ()=>{
+  let num = luhnInput.value.replace(/\D/g,'');
+  if(num.length>19){ alert('Number too long (>19)'); return; }
+  let res = luhnValidate(num);
+  luhnSteps.innerHTML = res.steps.join('') + `<div>Valid? ${res.valid}</div>`;
+};
+
+// Load examples
+document.querySelectorAll('.exampleBtn').forEach(btn=>{
+  btn.onclick = ()=>{
+    plainText.value = btn.dataset.text;
+    cipherKey.value = btn.dataset.key;
+    document.querySelector('#encrypt').checked = true;
+  };
+});
+
+/*
+Example 1 comment:
+Ciphertext: mrttaqrhknsw ih puggrur
+Key: happycoding
+Expected plaintext: "this is a secret"
+*/
+</script>
+
+</body>
+</html>

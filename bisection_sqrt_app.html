@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Square Root Finder (Bisection Method)</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    .container { background: white; padding: 20px 30px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); text-align: center; }
+    input { padding: 10px; margin: 10px 0; width: 80%; border: 1px solid #ccc; border-radius: 8px; }
+    button { padding: 10px 20px; border: none; border-radius: 8px; background: #007bff; color: white; font-size: 16px; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    .result { margin-top: 20px; font-size: 18px; font-weight: bold; color: #333; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Square Root Finder</h1>
+    <p>Calculate the square root of a number using the <strong>Bisection Method</strong>.</p>
+    <input type="number" id="numberInput" placeholder="Enter a positive number" />
+    <button onclick="findSquareRoot()">Find Square Root</button>
+    <div class="result" id="result"></div>
+  </div>
+
+  <script>
+    function squareRootBisection(squareTarget, tolerance = 1e-7, maxIterations = 100) {
+      if (squareTarget < 0) {
+        return 'Square root of negative number is not defined in real numbers';
+      }
+      if (squareTarget === 0) return 0;
+      if (squareTarget === 1) return 1;
+
+      let low = 0;
+      let high = Math.max(1, squareTarget);
+      let root = null;
+
+      for (let i = 0; i < maxIterations; i++) {
+        let mid = (low + high) / 2;
+        let squareMid = mid * mid;
+
+        if (Math.abs(squareMid - squareTarget) < tolerance) {
+          root = mid;
+          break;
+        } else if (squareMid < squareTarget) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+
+      return root !== null ? root : `Failed to converge within ${maxIterations} iterations.`;
+    }
+
+    function findSquareRoot() {
+      const num = parseFloat(document.getElementById('numberInput').value);
+      if (isNaN(num)) {
+        document.getElementById('result').innerText = 'Please enter a valid number.';
+        return;
+      }
+      const result = squareRootBisection(num);
+      document.getElementById('result').innerText = `The square root of ${num} is approximately ${result}`;
+    }
+  </script>
+</body>
+</html>

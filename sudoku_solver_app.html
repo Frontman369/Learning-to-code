@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Sudoku Solver</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f5f5f5; text-align: center; }
+    h1 { color: #333; }
+    table { margin: 20px auto; border-collapse: collapse; }
+    td { border: 1px solid #999; width: 40px; height: 40px; }
+    input { width: 38px; height: 38px; font-size: 18px; text-align: center; border: none; }
+    button { margin: 10px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
+    .highlight { background: #d1ffd1; }
+  </style>
+</head>
+<body>
+  <h1>AI Sudoku Solver</h1>
+  <p>Enter your Sudoku puzzle (leave blank for empty cells) and let AI solve it instantly.</p>
+
+  <table id="sudoku-board"></table>
+
+  <button onclick="solveSudoku()">Solve Puzzle</button>
+  <button onclick="clearBoard()">Clear</button>
+
+  <script>
+    const boardElement = document.getElementById('sudoku-board');
+
+    function createBoard() {
+      for (let row = 0; row < 9; row++) {
+        const tr = document.createElement('tr');
+        for (let col = 0; col < 9; col++) {
+          const td = document.createElement('td');
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.min = 1;
+          input.max = 9;
+          td.appendChild(input);
+          tr.appendChild(td);
+        }
+        boardElement.appendChild(tr);
+      }
+    }
+
+    function getBoard() {
+      const rows = boardElement.querySelectorAll('tr');
+      return Array.from(rows).map(row =>
+        Array.from(row.querySelectorAll('input')).map(input => Number(input.value) || 0)
+      );
+    }
+
+    function setBoard(board) {
+      const rows = boardElement.querySelectorAll('tr');
+      board.forEach((row, r) => {
+        row.forEach((val, c) => {
+          const input = rows[r].querySelectorAll('input')[c];
+          input.value = val || '';
+          if (val !== 0) input.classList.add('highlight');
+        });
+      });
+    }
+
+    function findEmpty(board) {
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (board[r][c] === 0) return [r, c];
+        }
+      }
+      return null;
+    }
+
+    function valid(board, row, col, num) {
+      for (let x = 0; x < 9; x++) if (board[row][x] === num || board[x][col] === num) return false;
+      const sr = Math.floor(row / 3) * 3;
+      const sc = Math.floor(col / 3) * 3;
+      for (let r = sr; r < sr + 3; r++) {
+        for (let c = sc; c < sc + 3; c++) {
+          if (board[r][c] === num) return false;
+        }
+      }
+      return true;
+    }
+
+    function solve(board) {
+      const empty = findEmpty(board);
+      if (!empty) return true;
+      const [r, c] = empty;
+      for (let num = 1; num <= 9; num++) {
+        if (valid(board, r, c, num)) {
+          board[r][c] = num;
+          if (solve(board)) return true;
+          board[r][c] = 0;
+        }
+      }
+      return false;
+    }
+
+    function solveSudoku() {
+      const board = getBoard();
+      if (solve(board)) setBoard(board);
+      else alert('Unsolvable puzzle!');
+    }
+
+    function clearBoard() {
+      boardElement.innerHTML = '';
+      createBoard();
+    }
+
+    createBoard();
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Numeric Methods: Bisection & Newton</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+  .container { background: #fff; padding: 20px 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 350px; text-align: center; }
+  input { width: 80%; padding: 10px; margin: 10px 0; border-radius: 8px; border: 1px solid #ccc; }
+  button { padding: 10px 20px; border: none; border-radius: 8px; background: #007bff; color: white; cursor: pointer; margin: 5px; }
+  button:hover { background: #0056b3; }
+  .result { margin-top: 15px; font-weight: bold; color: #333; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>Square Root Calculator</h2>
+  <input type="number" id="numInput" placeholder="Enter a positive number" />
+  <div>
+    <button onclick="calculateBisection()">Bisection Method</button>
+    <button onclick="calculateNewton()">Newton Method</button>
+  </div>
+  <div class="result" id="result"></div>
+</div>
+<script>
+function bisectionMethod(N, tolerance=1e-7, maxIter=100) {
+  if (N < 0) return 'Invalid input';
+  if (N === 0) return 0;
+  if (N === 1) return 1;
+
+  let low = 0, high = Math.max(1, N), root = null;
+  for (let _ = 0; _ < maxIter; _++) {
+    let mid = (low + high) / 2;
+    let sq = mid * mid;
+    if (Math.abs(sq - N) < tolerance) { root = mid; break; }
+    else if (sq < N) low = mid;
+    else high = mid;
+  }
+  return root !== null ? root : (low + high)/2;
+}
+
+function newtonMethod(N, tolerance=1e-7, maxIter=100) {
+  if (N < 0) return 'Invalid input';
+  if (N === 0) return 0;
+  if (N === 1) return 1;
+
+  let x = N/2;
+  for (let i = 0; i < maxIter; i++) {
+    let next = 0.5 * (x + N/x);
+    if (Math.abs(next - x) < tolerance) return next;
+    x = next;
+  }
+  return x;
+}
+
+function calculateBisection() {
+  let N = parseFloat(document.getElementById('numInput').value);
+  if (isNaN(N)) { document.getElementById('result').innerText = 'Enter a valid number'; return; }
+  let res = bisectionMethod(N);
+  document.getElementById('result').innerText = `Bisection: sqrt(${N}) ≈ ${res}`;
+}
+
+function calculateNewton() {
+  let N = parseFloat(document.getElementById('numInput').value);
+  if (isNaN(N)) { document.getElementById('result').innerText = 'Enter a valid number'; return; }
+  let res = newtonMethod(N);
+  document.getElementById('result').innerText = `Newton: sqrt(${N}) ≈ ${res}`;
+}
+</script>
+</body>
+</html>

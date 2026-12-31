@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Local Node Scanner — HTML Wrapper</title>
+  <style>
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:0;background:#0b1220;color:#e6eef8;padding:28px}
+    .card{max-width:900px;margin:0 auto;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:20px;border-radius:12px}
+    h1{margin-top:0}
+    textarea{width:100%;height:320px;border-radius:8px;padding:12px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .row{display:flex;gap:8px;align-items:center;margin-top:12px}
+    .btn{background:#4f46e5;border:none;padding:10px 14px;border-radius:8px;color:white;cursor:pointer}
+    .muted{color:#98a0b3;font-size:13px}
+    code{background:rgba(255,255,255,0.03);padding:2px 6px;border-radius:4px}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Local Node Scanner — HTML Wrapper</h1>
+    <p class="muted">This page provides the same <strong>localhost-only</strong> Node.js scanner as a downloadable file. It does <em>not</em> run the scan in your browser. Save the file and run it on your own machine (only scan machines you own).</p>
+
+    <label class="muted">Node.js scanner script (you can edit before downloading)</label>
+    <textarea id="scriptContent">const net = require('net');
+const fs = require('fs');
+const args = process.argv.slice(2);
+function argVal(key, def){const p = args.find(a=>a.startsWith('--'+key+'=')); if(!p) return def; return p.split('=')[1];}
+function parsePorts(str){ if(!str) return []; const parts = str.split(',').map(s=>s.trim()).filter(Boolean); const out = new Set(); for(const p of parts){ if(p.includes('-')){ const [a,b]=p.split('-').map(x=>parseInt(x,10)); if(Number.isFinite(a)&&Number.isFinite(b)){ let s=Math.min(a,b), e=Math.max(a,b); for(let i=s;i<=e;i++) out.add(i); } } else { const n=parseInt(p,10); if(Number.isFinite(n)) out.add(n); } } return Array.from(out).filter(n=>n>=1&&n<=65535).sort((a,b)=>a-b); }
+const host = (argVal('host','127.0.0.1')).trim();
+if(!['127.0.0.1','localhost','::1'].includes(host)){
+  console.error('Error: This tool only permits scanning localhost (127.0.0.1, ::1, or localhost).');
+  process.exit(1);
+}
+const portsArg = argVal('ports','1-1024');
+const concurrency = Math.max(1, parseInt(argVal('concurrency','200'),10));
+const timeout = Math.max(50, parseInt(argVal('timeout','300'),10));
+const outFile = argVal('out','scan-results.csv');
+const ports = parsePorts(portsArg);
+if(ports.length===0){ console.error('No valid ports parsed.'); process.exit(1); }
+let done = 0;
+const results = [];
+function scanPort(port){ return new Promise(resolve=>{
+  const socket = new net.Socket();
+  let state = 'closed';
+  const start = Date.now();
+  const onDone = (s)=>{ if(socket) socket.destroy(); const elapsed = Date.now()-start; results.push({port, state:s, time:elapsed}); done++; process.stdout.write(`\r${done}/${ports.length} ports scanned`); resolve(); };
+  socket.setTimeout(timeout);
+  socket.once('connect',()=> onDone('open'));
+  socket.once('timeout',()=> onDone('filtered'));
+  socket.once('error',()=> onDone('closed'));
+  socket.connect(port, host);
+}); }
+async function run(){
+  const pool = [];
+  let idx = 0;
+  async function worker(){
+    while(idx<ports.length){
+      const p = ports[idx++];
+      try{ await scanPort(p); }catch(e){ console.error('scan error',e); }
+    }
+  }
+  for(let i=0;i<Math.min(concurrency, ports.length);i++) pool.push(worker());
+  await Promise.all(pool);
+  console.log('\nScan complete. Writing results to', outFile);
+  const csv = ['Port,Status,ResponseTimeMs'].concat(results.map(r=>`${r.port},${r.state},${r.time}`)).join('\n');
+  fs.writeFileSync(outFile,csv);
+  console.log('Done.');
+}
+run().catch(e=>{ console.error(e); process.exit(1); });</textarea>
+
+    <div class="row">
+      <button id="downloadBtn" class="btn">Download .js file</button>
+      <button id="copyBtn" class="btn" style="background:#0ea5a3">Copy to clipboard</button>
+      <div style="margin-left:auto" class="muted">Node.js required (v12+)</div>
+    </div>
+
+    <h3 style="margin-top:18px">How to use</h3>
+    <ol class="muted">
+      <li>Save the downloaded file (example: <code>local-scanner.js</code>).</li>
+      <li>Open a terminal and run: <code>node local-scanner.js --host=127.0.0.1 --ports=1-1024 --concurrency=200 --timeout=300 --out=scan-results.csv</code></li>
+      <li>The script <strong>enforces localhost only</strong> and will exit if you try a remote host.</li>
+      <li>Results will be written to the CSV file you specify with <code>--out</code>.</li>
+    </ol>
+
+    <div style="margin-top:10px" class="muted"><strong>Safety reminder:</strong> Only run this on systems you own or have explicit permission to test.</div>
+  </main>
+
+  <script>
+    const downloadBtn = document.getElementById('downloadBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const area = document.getElementById('scriptContent');
+
+    downloadBtn.addEventListener('click',()=>{
+      const blob = new Blob([area.value],{type:'text/javascript'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'local-scanner.js'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    copyBtn.addEventListener('click', async ()=>{
+      try{ await navigator.clipboard.writeText(area.value); alert('Copied to clipboard'); }catch(e){ alert('Copy failed — select and copy manually'); }
+    });
+  </script>
+</body>
+</html>

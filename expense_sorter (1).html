@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Expense Tracker</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f9; }
+    h1 { text-align: center; }
+    .container { max-width: 700px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    input, button, select { padding: 10px; margin: 5px 0; width: 100%; }
+    button { background: #007BFF; color: #fff; border: none; cursor: pointer; border-radius: 5px; }
+    button:hover { background: #0056b3; }
+    ul { list-style: none; padding: 0; }
+    li { background: #f9f9f9; margin: 5px 0; padding: 10px; border-radius: 5px; }
+    .summary { margin-top: 20px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Smart Expense Tracker</h1>
+    <input type="text" id="desc" placeholder="Expense description">
+    <input type="number" id="amount" placeholder="Expense amount">
+    <select id="category">
+      <option value="Food">Food</option>
+      <option value="Transport">Transport</option>
+      <option value="Entertainment">Entertainment</option>
+      <option value="Bills">Bills</option>
+      <option value="Other">Other</option>
+    </select>
+    <button onclick="addExpense()">Add Expense</button>
+    <button onclick="sortExpenses()">Sort by Amount</button>
+    <button onclick="showTotal()">Show Total</button>
+    <button onclick="filterByCategory()">Filter by Category</button>
+    <ul id="expenseList"></ul>
+    <div class="summary" id="summary"></div>
+  </div>
+
+  <script>
+    let expenses = [];
+
+    function mergeSort(array) {
+      if (array.length <= 1) return array;
+      const middle = Math.floor(array.length / 2);
+      const left = array.slice(0, middle);
+      const right = array.slice(middle);
+      return merge(mergeSort(left), mergeSort(right));
+    }
+
+    function merge(left, right) {
+      let result = [];
+      let leftIndex = 0;
+      let rightIndex = 0;
+      while (leftIndex < left.length && rightIndex < right.length) {
+        if (left[leftIndex].amount < right[rightIndex].amount) {
+          result.push(left[leftIndex]);
+          leftIndex++;
+        } else {
+          result.push(right[rightIndex]);
+          rightIndex++;
+        }
+      }
+      return result.concat(left.slice(leftIndex)).concat(right.slice(rightIndex));
+    }
+
+    function addExpense() {
+      const desc = document.getElementById('desc').value;
+      const amount = parseFloat(document.getElementById('amount').value);
+      const category = document.getElementById('category').value;
+      if (desc && !isNaN(amount)) {
+        expenses.push({ desc, amount, category });
+        document.getElementById('desc').value = '';
+        document.getElementById('amount').value = '';
+        renderExpenses(expenses);
+      }
+    }
+
+    function sortExpenses() {
+      expenses = mergeSort(expenses);
+      renderExpenses(expenses);
+    }
+
+    function showTotal() {
+      const total = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+      document.getElementById('summary').textContent = `Total Expenses: $${total.toFixed(2)}`;
+    }
+
+    function filterByCategory() {
+      const category = document.getElementById('category').value;
+      const filtered = expenses.filter(exp => exp.category === category);
+      renderExpenses(filtered);
+      document.getElementById('summary').textContent = `Filtered by ${category}`;
+    }
+
+    function renderExpenses(listData) {
+      const list = document.getElementById('expenseList');
+      list.innerHTML = '';
+      listData.forEach(exp => {
+        const li = document.createElement('li');
+        li.textContent = `${exp.desc} - $${exp.amount.toFixed(2)} [${exp.category}]`;
+        list.appendChild(li);
+      });
+    }
+  </script>
+</body>
+</html>

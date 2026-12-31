@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Port Scanner — Safe Demo</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#98a0b3;--accent:#4f46e5;--success:#10b981;--danger:#ef4444}
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;margin:0;background:linear-gradient(180deg,#071024 0%,#081022 100%);color:#e6eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px}
+    .app{width:100%;max-width:980px}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700;color:white;font-size:20px;box-shadow:0 6px 30px rgba(79,70,229,0.12)}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:20px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:18px;border-radius:14px;box-shadow:0 6px 30px rgba(2,6,23,0.6)}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+    input,select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .row{display:flex;gap:10px}
+    .small{width:120px}
+    .btn{background:var(--accent);border:none;padding:10px 14px;border-radius:10px;color:white;font-weight:600;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+    .muted{color:var(--muted);font-size:13px}
+
+    .progress-wrap{margin-top:12px}
+    .progress{height:12px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#06b6d4);width:0%;transition:width 240ms linear}
+
+    .results{margin-top:14px}
+    .result-item{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:10px;margin-bottom:8px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent)}
+    .status{font-weight:700;padding:6px 10px;border-radius:999px;font-size:13px}
+    .open{background:rgba(16,185,129,0.12);color:var(--success)}
+    .closed{background:rgba(239,68,68,0.08);color:var(--danger)}
+    .filtered{background:rgba(255,255,255,0.03);color:var(--muted)}
+
+    .footer{margin-top:14px;color:var(--muted);font-size:13px}
+    .controls{display:flex;gap:8px;align-items:center}
+    .export{margin-left:auto}
+
+    @media (max-width:860px){.grid{grid-template-columns:1fr;}.small{width:100%}}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="logo">PS</div>
+      <div>
+        <h1>Port Scanner — Safe Demo</h1>
+        <p class="lead">An *educational* port-scanning simulator (runs entirely in your browser). No network packets are sent — safe to use anywhere.</p>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <label for="host">Host / Target</label>
+        <input id="host" placeholder="e.g. 127.0.0.1 or example.local" value="127.0.0.1" />
+
+        <div style="height:12px"></div>
+
+        <label>Port range (comma / dash allowed)</label>
+        <input id="ports" placeholder="e.g. 22,80,443 or 1-1024" value="22,80,443,8080,3306" />
+
+        <div style="height:12px"></div>
+
+        <label>Concurrency (simulated)</label>
+        <div class="row" style="margin-bottom:12px"><input id="concurrency" class="small" value="6" /><select id="speed" class="small"><option value="normal">Normal</option><option value="fast">Fast</option><option value="slow">Slow</option></select></div>
+
+        <div class="row" style="margin-top:6px">
+          <button class="btn" id="scanBtn">Start Scan</button>
+          <button class="btn ghost" id="stopBtn">Stop</button>
+          <button class="btn ghost" id="clearBtn">Clear</button>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="muted">Progress</div>
+          <div class="progress" aria-hidden><i id="progressBar"></i></div>
+          <div class="muted" style="margin-top:8px"><span id="progressText">Idle</span></div>
+        </div>
+
+        <div class="footer">
+          <strong>Important:</strong> This demo does <em>not</em> perform real network scans. Port scanning real hosts without authorization may be illegal or violate terms of service. Use legitimate tools (e.g. <code>nmap</code>) on systems you own or have permission to test.
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+          <div style="font-weight:700">Results</div>
+          <div class="muted">(simulated)</div>
+          <div class="export"><button class="btn ghost" id="exportBtn">Export CSV</button></div>
+        </div>
+
+        <div id="results" class="results" aria-live="polite">
+          <!-- items go here -->
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+          <div class="muted">Scan details:</div>
+          <div id="stats" class="muted" style="margin-left:6px">0 ports</div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0;" />
+
+        <div class="muted">How this demo works</div>
+        <p class="muted" style="font-size:13px">This is a frontend-only simulator that creates realistic timing and outcomes for ports (open/closed/filtered). It is intended to teach you how a scanner reports results and how UI/UX can represent long-running network tasks. It does not send network packets.</p>
+
+        <details style="margin-top:8px;color:var(--muted)">
+          <summary style="cursor:pointer">Want to run real scans locally?</summary>
+          <div style="margin-top:8px">If you want to run real scans on machines you own, use a dedicated tool like <code>nmap</code> or utilities in your OS. Always obtain permission before scanning third-party systems. I can provide a small, safe Node.js example you can run on your own machine to scan localhost only — tell me if you want that and confirm you will only scan systems you own.</div>
+        </details>
+
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // --- Utility parsing ---
+    function parsePorts(str){
+      str = (str||"").trim();
+      if(!str) return [];
+      let parts = str.split(',').map(s=>s.trim()).filter(Boolean);
+      let out = new Set();
+      for(let p of parts){
+        if(p.includes('-')){
+          let [a,b] = p.split('-').map(x=>parseInt(x,10));
+          if(Number.isFinite(a) && Number.isFinite(b)){
+            if(a>b) [a,b]=[b,a];
+            for(let i=a;i<=b;i++) out.add(i);
+          }
+        } else {
+          let n = parseInt(p,10);
+          if(Number.isFinite(n)) out.add(n);
+        }
+      }
+      return Array.from(out).filter(n=>n>=1 && n<=65535).sort((a,b)=>a-b);
+    }
+
+    // --- Simulation ---
+    const scanBtn = document.getElementById('scanBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const resultsEl = document.getElementById('results');
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const stats = document.getElementById('stats');
+    const exportBtn = document.getElementById('exportBtn');
+
+    let controller = {running:false, stop:false};
+
+    function randChoice(arr){return arr[Math.floor(Math.random()*arr.length)];}
+    function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+    function renderResult(port, state, timeMs){
+      const item = document.createElement('div');
+      item.className='result-item';
+      item.innerHTML = `
+        <div style="display:flex;flex-direction:column">
+          <div style="font-weight:700">Port ${port}</div>
+          <div class="muted" style="font-size:12px">Response time: ${Math.round(timeMs)} ms</div>
+        </div>
+        <div class="status ${state==='open'?'open':state==='closed'?'closed':'filtered'}">${state}</div>
+      `;
+      resultsEl.appendChild(item);
+    }
+
+    function simulateOutcome(port, host){
+      // Make outcomes slightly influenced by port number to feel "real"
+      if([22,80,443,3306,8080].includes(port)){
+        return randChoice(['open','open','filtered']);
+      }
+      if(port < 1024) return randChoice(['closed','filtered','open']);
+      return randChoice(['closed','open','filtered','closed']);
+    }
+
+    async function runScan(){
+      const host = document.getElementById('host').value||'127.0.0.1';
+      const ports = parsePorts(document.getElementById('ports').value);
+      const concurrency = Math.max(1,parseInt(document.getElementById('concurrency').value||6,10));
+      const speed = document.getElementById('speed').value;
+      if(ports.length===0){alert('Please enter at least one port');return}
+
+      controller.running = true; controller.stop=false;
+      resultsEl.innerHTML='';
+      progressBar.style.width='0%';
+      progressText.textContent='Starting scan...';
+      stats.textContent = `${ports.length} ports`;
+
+      const total = ports.length;
+      let done = 0;
+
+      // manage concurrency pool
+      const pool = [];
+      function schedule(port){
+        const min = speed==='fast'?40: speed==='slow'?220:120;
+        const max = speed==='fast'?180: speed==='slow'?600:300;
+        // simulate network delay influenced by port number
+        const base = Math.min(600, Math.max(min, (port%100)*3));
+        const jitter = Math.random()*(max-base);
+        const time = base + jitter;
+
+        return (async ()=>{
+          if(controller.stop) return;
+          // simulate waiting for response
+          await sleep(time);
+          if(controller.stop) return;
+          const outcome = simulateOutcome(port, host);
+          renderResult(port, outcome, time);
+          done++;
+          const pct = Math.round((done/total)*100);
+          progressBar.style.width = pct + '%';
+          progressText.textContent = `Scanning — ${done}/${total} (${pct}%)`;
+        })();
+      }
+
+      let index = 0;
+      async function worker(){
+        while(index<ports.length && !controller.stop){
+          const port = ports[index++];
+          await schedule(port);
+        }
+      }
+
+      // start N workers
+      const workers = [];
+      for(let i=0;i<concurrency;i++) workers.push(worker());
+      await Promise.all(workers);
+
+      if(controller.stop){
+        progressText.textContent='Scan stopped';
+      } else {
+        progressBar.style.width='100%';
+        progressText.textContent='Scan complete';
+      }
+      controller.running=false;
+    }
+
+    scanBtn.addEventListener('click',()=>{
+      if(controller.running){return}
+      runScan().catch(e=>{console.error(e);alert('Scan failed: '+e.message)});
+    });
+
+    stopBtn.addEventListener('click',()=>{
+      if(!controller.running) return;
+      controller.stop = true;
+    });
+
+    clearBtn.addEventListener('click',()=>{
+      if(controller.running){alert('Stop the scan first');return}
+      resultsEl.innerHTML='';
+      progressBar.style.width='0%';
+      progressText.textContent='Idle';
+      stats.textContent='0 ports';
+    });
+
+    exportBtn.addEventListener('click',()=>{
+      const rows = [];
+      const items = resultsEl.querySelectorAll('.result-item');
+      items.forEach(it=>{
+        const portText = it.querySelector('div > div').textContent || '';
+        const port = portText.replace('Port ','').trim();
+        const status = it.querySelector('.status').textContent.trim();
+        const time = it.querySelector('.muted')?.textContent.replace('Response time:','').trim() || '';
+        rows.push([port,status,time]);
+      });
+      if(rows.length===0){alert('No results to export');return}
+      const csv = ['Port,Status,ResponseTime'].concat(rows.map(r=>r.join(','))).join('\n');
+      const blob = new Blob([csv],{type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href=url;a.download='scan-results.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    });
+
+  </script>
+</body>
+</html>

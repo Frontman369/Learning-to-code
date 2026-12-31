@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Learn Lambda Functions — Expense Tracker (Interactive)</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--muted:#94a3b8;--accent:#7c3aed;--glass:rgba(255,255,255,0.03)}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:linear-gradient(180deg,#081026 0%, #071226 100%);color:#e6eef8;margin:0;padding:28px;min-height:100vh}
+    .container{max-width:900px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:16px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,select,button{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    input::placeholder{color:#334155}
+    .btn{cursor:pointer;padding:10px 12px;border:none;background:var(--accent);color:white;border-radius:8px}
+    .actions{display:flex;gap:8px}
+    .list{margin-top:12px;max-height:360px;overflow:auto}
+    .item{display:flex;justify-content:space-between;padding:8px;border-radius:8px;background:var(--glass);margin-bottom:8px}
+    .meta{font-size:13px;color:var(--muted)}
+    .totals{margin-top:12px;padding:12px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    @media (max-width:840px){.grid{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Learn Lambda Functions — Expense Tracker</h1>
+      <div class="meta">Interactive single-file HTML app</div>
+    </header>
+
+    <div class="card grid">
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+          <div style="flex:1">
+            <label for="amount">Amount</label>
+            <input id="amount" type="number" step="0.01" placeholder="Enter amount" />
+          </div>
+          <div style="width:220px">
+            <label for="category">Category</label>
+            <input id="category" type="text" placeholder="e.g. food, transport" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="addBtn" class="btn">Add Expense</button>
+          <button id="listBtn" class="btn" style="background:#475569">List All</button>
+          <button id="totalBtn" class="btn" style="background:#059669">Show Total</button>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+          <input id="filterInput" placeholder="Filter category" />
+          <button id="filterBtn" class="btn" style="background:#f97316">Filter</button>
+          <button id="clearFilterBtn" class="btn" style="background:#94a3b8">Clear</button>
+        </div>
+
+        <div class="list card" id="list" style="margin-top:12px;background:transparent;padding:0;box-shadow:none"></div>
+
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Summary</h3>
+          <div class="totals">
+            <div><strong>Total:</strong> <span id="totalDisplay">0.00</span></div>
+            <div style="margin-top:8px"><strong>Expenses:</strong> <span id="countDisplay">0</span></div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label for="export">Export</label>
+            <button id="exportBtn" class="btn">Download JSON</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <label for="import">Import</label>
+            <input id="importFile" type="file" accept="application/json" />
+          </div>
+
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <small>Data kept in memory. Use export/import to persist.</small>
+    </footer>
+  </div>
+
+  <script>
+    // Core data
+    const expenses = [];
+
+    // Functions that mirror your Python names
+    function add_expense(expensesList, amount, category) {
+      // normalize amount to number and create record
+      expensesList.push({ amount: Number(amount), category: String(category) });
+      renderList(expensesList);
+      renderSummary(expensesList);
+    }
+
+    function print_expenses(expensesList) {
+      renderList(expensesList);
+    }
+
+    function total_expenses(expensesList) {
+      // use lambda-like inline function to extract amount and sum
+      return expensesList.map(expense => expense.amount).reduce((a,b)=>a+b,0);
+    }
+
+    function filter_expenses_by_category(expensesList, category) {
+      return expensesList.filter(expense => expense.category === category);
+    }
+
+    // UI helpers
+    const listEl = document.getElementById('list');
+    const totalDisplay = document.getElementById('totalDisplay');
+    const countDisplay = document.getElementById('countDisplay');
+
+    function renderList(arr) {
+      listEl.innerHTML = '';
+      if (!arr.length) {
+        listEl.innerHTML = '<div class="card" style="padding:12px">No expenses yet.</div>';
+        return;
+      }
+      const wrapper = document.createElement('div');
+      arr.forEach((e, i) => {
+        const item = document.createElement('div');
+        item.className = 'item';
+        item.innerHTML = `<div><strong>${(e.amount).toFixed(2)}</strong><div class="meta">${e.category}</div></div>`;
+        const right = document.createElement('div');
+        const del = document.createElement('button');
+        del.textContent = 'Delete';
+        del.style.marginLeft='8px';
+        del.onclick = ()=>{ arr.splice(i,1); renderList(expenses); renderSummary(expenses); };
+        right.appendChild(del);
+        item.appendChild(right);
+        wrapper.appendChild(item);
+      });
+      listEl.appendChild(wrapper);
+    }
+
+    function renderSummary(arr) {
+      totalDisplay.textContent = total_expenses(arr).toFixed(2);
+      countDisplay.textContent = arr.length;
+    }
+
+    // Wire up UI
+    document.getElementById('addBtn').addEventListener('click', ()=>{
+      const amt = document.getElementById('amount').value;
+      const cat = document.getElementById('category').value || 'uncategorized';
+      if (!amt) return alert('Enter an amount');
+      add_expense(expenses, parseFloat(amt), cat);
+      document.getElementById('amount').value = '';
+      document.getElementById('category').value = '';
+    });
+
+    document.getElementById('listBtn').addEventListener('click', ()=> print_expenses(expenses));
+    document.getElementById('totalBtn').addEventListener('click', ()=> alert('Total: ' + total_expenses(expenses).toFixed(2)));
+
+    document.getElementById('filterBtn').addEventListener('click', ()=>{
+      const cat = document.getElementById('filterInput').value;
+      if (!cat) return alert('Enter a category to filter');
+      const filtered = filter_expenses_by_category(expenses, cat);
+      renderList(filtered);
+      renderSummary(filtered);
+    });
+
+    document.getElementById('clearFilterBtn').addEventListener('click', ()=>{
+      document.getElementById('filterInput').value = '';
+      renderList(expenses);
+      renderSummary(expenses);
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', ()=>{
+      const data = JSON.stringify(expenses, null, 2);
+      const blob = new Blob([data], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'expenses.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('importFile').addEventListener('change', (ev)=>{
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{
+          const imported = JSON.parse(reader.result);
+          if (Array.isArray(imported)) {
+            expenses.length = 0;
+            imported.forEach(it=> expenses.push({amount: Number(it.amount), category: String(it.category)}));
+            renderList(expenses);
+            renderSummary(expenses);
+          } else alert('Invalid file format');
+        } catch(e){ alert('Failed to import: '+e.message) }
+      };
+      reader.readAsText(file);
+    });
+
+    // initial render
+    renderList(expenses);
+    renderSummary(expenses);
+  </script>
+</body>
+</html>

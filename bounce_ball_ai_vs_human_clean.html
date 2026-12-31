@@ -1,0 +1,105 @@
+<!--
+Bounce Ball AI vs Human (Clean & Bugfixed)
+Single HTML file, self-contained. Player controls bottom paddle, AI controls top paddle.
+Controls: Arrow keys / A-D / Mouse move / Touch drag.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bounce Ball AI vs Human</title>
+  <style>
+    body { margin:0; background:#111; display:flex; justify-content:center; align-items:center; height:100vh; }
+    canvas { background:#000; display:block; border:2px solid #fff; }
+    #hud { position:fixed; top:10px; width:100%; text-align:center; color:#fff; font-family:sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="hud">Player: <span id="pScore">0</span> | AI: <span id="aiScore">0</span></div>
+  <canvas id="game" width="800" height="600"></canvas>
+<script>
+const CFG = {
+  paddleW: 120, paddleH: 15, playerSpeed: 8,
+  aiSpeed: 6, aiReact: 0.15, aiJitter: 0.2,
+  ballR: 10, ballSpeed: 6
+};
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = canvas.width, H = canvas.height;
+
+let player = { x:W/2-CFG.paddleW/2, y:H-CFG.paddleH-10, w:CFG.paddleW, h:CFG.paddleH };
+let ai = { x:W/2-CFG.paddleW/2, y:10, w:CFG.paddleW, h:CFG.paddleH };
+let ball = { x:W/2, y:H/2, vx:0, vy:0, r:CFG.ballR };
+
+let keys = {}, mouseX=null, touchX=null;
+let scores = { p:0, ai:0 };
+
+function resetBall(servingToPlayer=true) {
+  ball.x = W/2; ball.y = H/2;
+  let ang = (Math.random()*0.6+0.2) * Math.PI;
+  ball.vx = CFG.ballSpeed * Math.cos(ang) * (Math.random()<0.5?1:-1);
+  ball.vy = CFG.ballSpeed * (servingToPlayer?1:-1);
+}
+resetBall();
+
+function drawRect(o,color) { ctx.fillStyle=color; ctx.fillRect(o.x,o.y,o.w,o.h); }
+function drawBall(b,color) { ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); }
+
+function update() {
+  // player input
+  if(keys['ArrowLeft']||keys['a']) player.x-=CFG.playerSpeed;
+  if(keys['ArrowRight']||keys['d']) player.x+=CFG.playerSpeed;
+  if(mouseX!==null) player.x = mouseX - player.w/2;
+  if(touchX!==null) player.x = touchX - player.w/2;
+  player.x = Math.max(0,Math.min(W-player.w,player.x));
+
+  // ai tracking with slight delay
+  let target = ball.x - ai.w/2 + (Math.random()-0.5)*CFG.aiJitter*ai.w;
+  ai.x += Math.sign(target-ai.x)*CFG.aiSpeed;
+  ai.x = Math.max(0,Math.min(W-ai.w,ai.x));
+
+  // move ball
+  ball.x += ball.vx; ball.y += ball.vy;
+
+  // wall bounce
+  if(ball.x-ball.r<0){ball.x=ball.r;ball.vx*=-1;}
+  if(ball.x+ball.r>W){ball.x=W-ball.r;ball.vx*=-1;}
+
+  // paddle collisions
+  function collide(p,fromTop) {
+    if(ball.x>p.x && ball.x<p.x+p.w && ball.y+ball.r>p.y && ball.y-ball.r<p.y+p.h) {
+      ball.vy*=-1; ball.y = fromTop? p.y-ball.r : p.y+p.h+ball.r;
+      let hit = (ball.x-(p.x+p.w/2))/(p.w/2);
+      ball.vx += hit*2;
+      let spd = Math.hypot(ball.vx,ball.vy);
+      let nrm = CFG.ballSpeed/spd;
+      ball.vx*=nrm; ball.vy*=nrm;
+    }
+  }
+  collide(player,true);
+  collide(ai,false);
+
+  // scoring
+  if(ball.y-ball.r<0){scores.p++; document.getElementById('pScore').textContent=scores.p; resetBall(true);} 
+  if(ball.y+ball.r>H){scores.ai++; document.getElementById('aiScore').textContent=scores.ai; resetBall(false);} 
+}
+
+function render() {
+  ctx.clearRect(0,0,W,H);
+  drawRect(player,'#0f0');
+  drawRect(ai,'#f00');
+  drawBall(ball,'#fff');
+}
+
+function loop(){update();render();requestAnimationFrame(loop);} loop();
+
+// input listeners
+window.addEventListener('keydown',e=>{keys[e.key]=true;});
+window.addEventListener('keyup',e=>{keys[e.key]=false;});
+canvas.addEventListener('mousemove',e=>{mouseX=e.offsetX;});
+canvas.addEventListener('touchmove',e=>{touchX=e.touches[0].clientX-canvas.getBoundingClientRect().left;});
+canvas.addEventListener('touchend',()=>{touchX=null;});
+</script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!doctype html>
+<!--
+README — Bounce Ball (single-file HTML)
+--------------------------------------
+Run: Open this file in a browser (or use Canvas preview). No external libs.
+Controls: Arrow keys / A–D, mouse move, touch drag, or taps (left/right half).
+Goal: Keep the ball up with your paddle, collect gems, dodge hazards, use power-ups.
+Persistence: High score + mute setting saved to localStorage.
+Notes: Tiny, production-focused prototype. Simple elastic collisions. Handwritten physics.
+How to extend: Tweak CONFIG below. Add power-ups in POWERUPS map. Add hazards in spawnHazard().
+Playtest checklist: movement, pause/mute, gem scoring, 3 power-ups, hazards from L3, lives & game over.
+-->
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bounce Ball — HTML</title>
+<style>
+  :root { color-scheme: dark; }
+  html,body { margin: 0; background: #0b1220; color: #e5e7eb; font: 14px/1.3 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; }
+  .wrap { display: grid; place-items: center; min-height: 100vh; padding: 12px; }
+  canvas { display: block; width: min(100vw, 960px); height: auto; aspect-ratio: 960/600; background: #0a0f1a; border-radius: 16px; box-shadow: 0 4px 30px #0006, inset 0 0 0 1px #1f2937; }
+  .ui { position: fixed; inset: 0 0 auto 0; display: flex; gap: 8px; padding: 8px; justify-content: center; pointer-events: none; }
+  .bar { pointer-events: auto; display: flex; gap: 8px; background: #0b1220cc; backdrop-filter: blur(6px); border: 1px solid #1f2937; padding: 6px; border-radius: 12px; }
+  .btn { background:#111827; color:#e5e7eb; border:1px solid #374151; border-radius:10px; padding:8px 12px; cursor:pointer }
+  .btn:focus { outline: 2px solid #60a5fa; outline-offset: 2px }
+  .toast { position: fixed; inset: auto 0 8px 0; display: grid; place-items: center; pointer-events: none; }
+  .msg { pointer-events: auto; background:#0b1220cc; border:1px solid #1f2937; padding:10px 12px; border-radius:10px }
+</style>
+<div class="wrap">
+  <canvas id="game" width="960" height="600"></canvas>
+</div>
+<div class="ui">
+  <div class="bar">
+    <button id="start" class="btn" aria-label="Start or Restart">Start</button>
+    <button id="pause" class="btn" aria-label="Pause/Resume">Pause</button>
+    <button id="mute" class="btn" aria-label="Mute/Unmute">Mute</button>
+    <button id="help" class="btn" aria-label="Help">Help</button>
+  </div>
+</div>
+<div class="toast"><div id="toast" class="msg" style="display:none"></div></div>
+<script>
+// ===================== CONFIG =====================
+const CONFIG = {
+  canvasWidth: 960,
+  canvasHeight: 600,
+  baseBallSpeed: 420,
+  ballRadius: 10,
+  paddleWidth: 140,
+  paddleHeight: 18,
+  paddleSpeed: 900,
+  initialLives: 3,
+  gemSpawnInterval: 3400,
+  powerupSpawnInterval: 9500,
+  hazardStartAt: 3,
+  maxFPS: 60,
+  restitution: 1.0,
+  particleCount: 18,
+  particleMax: 500,
+  levelUpEvery: 20,
+};
+
+// ===================== Storage =====================
+const STORAGE_KEY = "bounceball_html_v1";
+const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+let HIGH_SCORE = saved.highScore || 0;
+let MUTED = !!saved.muted;
+function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify({ highScore: HIGH_SCORE, muted: MUTED })); }
+
+// ===================== Utils & Colors =====================
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const COLORS = { bg: '#0b1220', arena:'#0e172a', paddle:'#e2e8f0', ball:'#60a5fa', gem:'#22c55e', hazard:'#f97316', text:'#e5e7eb', sub:'#94a3b8', power:{ expand:'#a78bfa', slow:'#facc15', multiball:'#fb7185' }, particle:'#38bdf8' };
+
+// ===================== Sound (tiny WebAudio) =====================
+function createSoundKit(){ let ctx; const ensure=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
+  const beep=(f=440,d=0.05,type='sine',gain=0.03)=>{ ensure(); const t0=ctx.currentTime; const o=ctx.createOscillator(); const g=ctx.createGain(); o.type=type; o.frequency.value=f; g.gain.value=gain; o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0+d); };
+  return { bounce:()=>beep(660,0.04,'square',0.02), gem:()=>beep(880,0.07,'triangle',0.03), power:()=>beep(520,0.06,'sine',0.03), hurt:()=>beep(180,0.12,'sawtooth',0.04) };
+}
+const SND = createSoundKit();
+
+// ===================== Entities =====================
+class Ball { constructor(x,y,vx,vy,r){ Object.assign(this,{x,y,vx,vy,r}); } }
+class Gem { constructor(x,y){ Object.assign(this,{x,y,r:8,t:0}); } }
+class Hazard { constructor(x,y,w,h,vx=0,vy=0){ Object.assign(this,{x,y,w,h,vx,vy}); } }
+class PowerUp { constructor(x,y,kind){ Object.assign(this,{x,y,r:10,kind,t:0}); } }
+
+const POWERUPS = {
+  expand: {
+    icon(ctx,x,y){ ctx.beginPath(); ctx.rect(x-8,y-3,16,6); ctx.fill(); },
+    apply(g){ g.paddle.expandTimer = 8000; },
+    expire(g){ g.paddle.expandTimer = 0; },
+  },
+  slow: {
+    icon(ctx,x,y){ ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2); ctx.moveTo(x,y); ctx.lineTo(x+5,y); ctx.stroke(); },
+    apply(g){ g.timeScale = 0.6; g.slowTimer = 7000; },
+    expire(g){ g.timeScale = 1; g.slowTimer = 0; },
+  },
+  multiball: {
+    icon(ctx,x,y){ ctx.beginPath(); ctx.arc(x-5,y-3,4,0,Math.PI*2); ctx.arc(x+5,y+3,4,0,Math.PI*2); ctx.fill(); },
+    apply(g){ const clones=[]; for (const b of g.balls){ const ang=Math.atan2(b.vy,b.vx); const sp=Math.hypot(b.vx,b.vy); const da=0.25; clones.push(new Ball(b.x,b.y,Math.cos(ang+da)*sp,Math.sin(ang+da)*sp,b.r)); } g.balls.push(...clones); },
+    expire(){}
+  }
+};
+
+// ===================== Game Core =====================
+class Game {
+  constructor() { this.width=CONFIG.canvasWidth; this.height=CONFIG.canvasHeight; this.reset(); }
+  reset(){ this.level=1; this.score=0; this.lives=CONFIG.initialLives; this.balls=[ new Ball(this.width*0.5, this.height*0.6, CONFIG.baseBallSpeed*0.6, -CONFIG.baseBallSpeed*0.8, CONFIG.ballRadius) ]; this.gems=[]; this.hazards=[]; this.powerups=[]; this.paddle={ x:this.width/2, y:this.height-40, w:CONFIG.paddleWidth, h:CONFIG.paddleHeight, expandTimer:0 }; this.input={ left:false, right:false, mouseX:null, touchX:null }; this.lastGem=performance.now(); this.lastPower=performance.now(); this.lastHazard=performance.now(); this.timeScale=1; this.slowTimer=0; this.elapsed=0; this.particles=[]; this.hitCooldown=0; }
+  levelNow(){ return 1 + Math.floor(this.score/CONFIG.levelUpEvery); }
+}
+
+// ===================== Particles =====================
+function spawnParticles(g,x,y,n=CONFIG.particleCount,speed=170,life=450){ for(let i=0;i<n;i++){ const a=rand(0,Math.PI*2); g.particles.push({x,y,vx:Math.cos(a)*rand(0.3,1)*speed,vy:Math.sin(a)*rand(0.3,1)*speed,t:0,life}); } if (g.particles.length>CONFIG.particleMax){ g.particles.splice(0,g.particles.length-CONFIG.particleMax); } }
+function updateParticles(g,dt){ const out=[]; for(const p of g.particles){ p.t+=dt; if(p.t>p.life) continue; p.x+=p.vx*(dt/1000); p.y+=p.vy*(dt/1000); p.vx*=0.98; p.vy*=0.98; out.push(p); } g.particles=out; }
+
+// ===================== Spawning =====================
+function spawnGem(g){ const m=30; g.gems.push(new Gem(rand(m,g.width-m), rand(m,g.height*0.6))); }
+function spawnPower(g){ const kinds=Object.keys(POWERUPS); const k=kinds[(Math.random()*kinds.length)|0]; g.powerups.push(new PowerUp(rand(40,g.width-40), rand(40,g.height*0.5), k)); }
+function spawnHazard(g){ if (g.hazards.length>=6) return; const w=rand(60,120), h=rand(14,24); const y=rand(120,g.height*0.65); const dir=Math.random()<0.5?-1:1; const vx=dir*rand(70,140); const x=dir<0?g.width+w:-w; g.hazards.push(new Hazard(x,y,w,h,vx,0)); }
+
+// ===================== Physics & Collisions =====================
+function updatePaddle(g,dt){ const s=CONFIG.paddleSpeed*(dt/1000)*g.timeScale; let tx=g.paddle.x; if(g.input.left) tx-=s; if(g.input.right) tx+=s; if(g.input.mouseX!=null) tx=g.input.mouseX; if(g.input.touchX!=null) tx=g.input.touchX; const w=g.paddle.w*(g.paddle.expandTimer>0?1.4:1); g.paddle.x = clamp(tx, w*0.5, g.width - w*0.5); if (g.paddle.expandTimer>0) g.paddle.expandTimer-=dt; else g.paddle.expandTimer=0; }
+
+function updateBalls(g,dt){ const ts=dt*g.timeScale/1000; for(const b of g.balls){ b.x+=b.vx*ts; b.y+=b.vy*ts; if(b.x-b.r<0){ b.x=b.r; b.vx=Math.abs(b.vx)*CONFIG.restitution; if(!MUTED) SND.bounce(); spawnParticles(g,b.x,b.y,10); } if(b.x+b.r>g.width){ b.x=g.width-b.r; b.vx=-Math.abs(b.vx)*CONFIG.restitution; if(!MUTED) SND.bounce(); spawnParticles(g,b.x,b.y,10); } if(b.y-b.r<0){ b.y=b.r; b.vy=Math.abs(b.vy)*CONFIG.restitution; if(!MUTED) SND.bounce(); spawnParticles(g,b.x,b.y,10); }
+  // paddle
+  const p=g.paddle; const pw=p.w*(p.expandTimer>0?1.4:1); const px=p.x-pw/2, py=p.y-p.h/2; const cx=clamp(b.x,px,px+pw), cy=clamp(b.y,py,py+p.h); const dx=b.x-cx, dy=b.y-cy; if(dx*dx+dy*dy<=b.r*b.r && b.vy>0){ const hit=(b.x-p.x)/(pw*0.5); const speed=Math.max(CONFIG.baseBallSpeed, Math.hypot(b.vx,b.vy)*1.02); const ang=(-Math.PI*0.2)+(hit*Math.PI*0.35); b.vx=Math.cos(ang)*speed; b.vy=-Math.abs(Math.sin(ang)*speed); b.y=py-b.r-0.5; if(!MUTED) SND.bounce(); spawnParticles(g,b.x,b.y,14); }
+  // gems
+  for(let i=g.gems.length-1;i>=0;i--){ const gm=g.gems[i]; const dx=b.x-gm.x, dy=b.y-gm.y; if(dx*dx+dy*dy<=(b.r+gm.r)*(b.r+gm.r)){ g.gems.splice(i,1); g.score+=1; if(!MUTED) SND.gem(); spawnParticles(g,gm.x,gm.y,20,200); }}
+  // hazards
+  for(const hz of g.hazards){ const cx2=clamp(b.x,hz.x,hz.x+hz.w), cy2=clamp(b.y,hz.y,hz.y+hz.h); const dx2=b.x-cx2, dy2=b.y-cy2; if(dx2*dx2+dy2*dy2<=b.r*b.r){ const ox=Math.min(Math.abs((b.x+b.r)-hz.x), Math.abs(hz.x+hz.w-(b.x-b.r))); const oy=Math.min(Math.abs((b.y+b.r)-hz.y), Math.abs(hz.y+hz.h-(b.y-b.r))); if(ox<oy) b.vx*=-CONFIG.restitution; else b.vy*=-CONFIG.restitution; spawnParticles(g,b.x,b.y,12,180); if(g.hitCooldown<=0){ g.lives--; g.hitCooldown=800; if(!MUTED) SND.hurt(); } }}
+  // bottom miss
+  if(b.y-b.r>g.height){ if(g.hitCooldown<=0){ g.lives--; g.hitCooldown=800; if(!MUTED) SND.hurt(); } b.x=g.paddle.x; b.y=g.paddle.y-60; const sp=CONFIG.baseBallSpeed; const ang=rand(-0.9,-0.3); b.vx=Math.cos(ang)*sp; b.vy=Math.sin(ang)*sp; }
+ }
+}
+
+function updateHazards(g,dt){ for(const h of g.hazards){ h.x+=h.vx*(dt/1000)*g.timeScale; } g.hazards=g.hazards.filter(h=>h.x+h.w>-40 && h.x<g.width+40); }
+function handleSpawns(g,dt){ g.elapsed+=dt; if(g.hitCooldown>0) g.hitCooldown-=dt; const lvl=g.levelNow(); const gi=Math.max(1200, CONFIG.gemSpawnInterval - lvl*80); const now=performance.now(); if(now-g.lastGem>gi){ spawnGem(g); g.lastGem=now; } if(now-g.lastPower>CONFIG.powerupSpawnInterval){ spawnPower(g); g.lastPower=now; } if(lvl>=CONFIG.hazardStartAt && now-g.lastHazard>Math.max(900, 2500-lvl*120)){ spawnHazard(g); g.lastHazard=now; } }
+function updatePowerups(g,dt){ for(let i=g.powerups.length-1;i>=0;i--){ const p=g.powerups[i]; p.t+=dt; p.y+=Math.sin(p.t/300)*0.2; const pw=g.paddle.w*(g.paddle.expandTimer>0?1.4:1); const px=g.paddle.x-pw/2, py=g.paddle.y-g.paddle.h/2; const cx=clamp(p.x,px,px+pw), cy=clamp(p.y,py,py+g.paddle.h); const dx=p.x-cx, dy=p.y-cy; if(dx*dx+dy*dy<=p.r*p.r){ POWERUPS[p.kind].apply(g); if(!MUTED) SND.power(); spawnParticles(g,p.x,p.y,16,220); g.powerups.splice(i,1); } }
+  if(g.slowTimer>0){ g.slowTimer-=dt; if(g.slowTimer<=0) POWERUPS.slow.expire(g); }
+}
+
+// ===================== Rendering =====================
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function render(g,ctx){ const {width,height}=g; ctx.clearRect(0,0,width,height); ctx.fillStyle=COLORS.bg; ctx.fillRect(0,0,width,height); ctx.strokeStyle=COLORS.arena; ctx.lineWidth=4; rr(ctx,8,8,width-16,height-16,16); ctx.stroke();
+  // Gems
+  for(const gm of g.gems){ ctx.save(); ctx.translate(gm.x,gm.y); ctx.rotate((gm.t+=0.016)); ctx.fillStyle=COLORS.gem; ctx.beginPath(); ctx.moveTo(0,-10); ctx.lineTo(10,0); ctx.lineTo(0,10); ctx.lineTo(-10,0); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  // Hazards
+  ctx.fillStyle=COLORS.hazard; for(const h of g.hazards){ rr(ctx,h.x,h.y,h.w,h.h,6); ctx.fill(); }
+  // Powerups
+  for(const p of g.powerups){ ctx.save(); ctx.translate(p.x,p.y); ctx.fillStyle=COLORS.power[p.kind]||'#fff'; ctx.strokeStyle=ctx.fillStyle; ctx.lineWidth=2; ctx.globalAlpha=0.15; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; ctx.beginPath(); ctx.arc(0,0,10,0,Math.PI*2); ctx.stroke(); ctx.fillStyle=COLORS.power[p.kind]; ctx.strokeStyle=COLORS.power[p.kind]; POWERUPS[p.kind].icon(ctx,0,0); ctx.restore(); }
+  // Paddle
+  const pw=g.paddle.w*(g.paddle.expandTimer>0?1.4:1); ctx.fillStyle=COLORS.paddle; rr(ctx,g.paddle.x-pw/2,g.paddle.y-g.paddle.h/2,pw,g.paddle.h,8); ctx.fill();
+  // Balls
+  ctx.fillStyle=COLORS.ball; for(const b of g.balls){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill(); }
+  // Particles
+  ctx.fillStyle=COLORS.particle; for(const p of g.particles){ ctx.globalAlpha = 1 - p.t/p.life; ctx.fillRect(p.x,p.y,2,2); } ctx.globalAlpha=1;
+  // HUD
+  ctx.fillStyle=COLORS.text; ctx.font='16px ui-sans-serif,system-ui'; ctx.textBaseline='top'; ctx.fillText('Score: '+g.score,16,14); ctx.fillText('Lives: '+g.lives,16,34); ctx.fillText('Level: '+g.levelNow(),16,54); }
+
+// ===================== Boot =====================
+(function(){
+  const canvas=document.getElementById('game'); const ctx=canvas.getContext('2d');
+  const btnStart=document.getElementById('start'); const btnPause=document.getElementById('pause'); const btnMute=document.getElementById('mute'); const btnHelp=document.getElementById('help');
+  const toastEl=document.getElementById('toast');
+  const game=new Game(); let paused=true; let started=false; let last=performance.now();
+  btnMute.textContent = MUTED ? 'Unmute' : 'Mute';
+  function toast(msg, ms=1200){ toastEl.textContent=msg; toastEl.style.display='block'; clearTimeout(toastEl._t); toastEl._t=setTimeout(()=>toastEl.style.display='none', ms); }
+
+  function loop(t){ const dt=Math.min(1000/CONFIG.maxFPS, t-last); last=t; if(!paused && started){ updatePaddle(game,dt); updateBalls(game,dt); updateHazards(game,dt); handleSpawns(game,dt); updatePowerups(game,dt); updateParticles(game,dt); } render(game,ctx); if(game.lives<=0 && started){ paused=true; started=false; HIGH_SCORE=Math.max(HIGH_SCORE, game.score); persist(); toast('Game Over — Score '+game.score+' • High '+HIGH_SCORE, 2000); } requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+
+  // ====== Input ======
+  const keys={};
+  addEventListener('keydown',e=>{ if(e.repeat) return; if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A') game.input.left=true; if(e.key==='ArrowRight'||e.key==='d'||e.key==='D') game.input.right=true; if(e.key==='p'||e.key==='P'){ paused=!paused; toast(paused?'Paused':'Resumed'); } if(e.key==='m'||e.key==='M'){ MUTED=!MUTED; btnMute.textContent=MUTED?'Unmute':'Mute'; persist(); }});
+  addEventListener('keyup',e=>{ if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A') game.input.left=false; if(e.key==='ArrowRight'||e.key==='d'||e.key==='D') game.input.right=false; });
+
+  canvas.addEventListener('mousemove',e=>{ const r=canvas.getBoundingClientRect(); game.input.mouseX=(e.clientX-r.left)/r.width*canvas.width; });
+  canvas.addEventListener('mouseleave',()=>game.input.mouseX=null);
+  canvas.addEventListener('touchstart',e=>{ const r=canvas.getBoundingClientRect(); const x=(e.touches[0].clientX-r.left)/r.width*canvas.width; game.input.touchX=x; },{passive:true});
+  canvas.addEventListener('touchmove',e=>{ const r=canvas.getBoundingClientRect(); const x=(e.touches[0].clientX-r.left)/r.width*canvas.width; game.input.touchX=x; },{passive:true});
+  canvas.addEventListener('touchend',()=>game.input.touchX=null);
+
+  // ====== UI ======
+  btnStart.onclick=()=>{ game.reset(); started=true; paused=false; toast('Good luck!'); };
+  btnPause.onclick=()=>{ paused=!paused; toast(paused?'Paused':'Resumed'); };
+  btnMute.onclick=()=>{ MUTED=!MUTED; btnMute.textContent=MUTED?'Unmute':'Mute'; persist(); };
+  btnHelp.onclick=()=>{ toast('Move: ←/→, A/D, mouse or touch. Keep the ball up & grab gems.'); };
+
+  // ====== Simple tests (dev-ish) ======
+  // Wall bounce sanity
+  { const g=new Game(); const b=g.balls[0]; b.x=2; b.vx=-300; updateBalls(g,16); console.assert(b.vx>0, 'Wall bounce failed'); }
+  // Paddle reflect sanity
+  { const g=new Game(); const b=g.balls[0]; g.paddle.x=b.x; b.y=g.paddle.y-b.r-1; b.vy=200; const vxPrev=b.vx; updateBalls(g,16); console.assert(b.vy<0 && b.vx!==vxPrev, 'Paddle reflect failed'); }
+})();
+</script>
+</html>

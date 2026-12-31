@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock Payment Simulator</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f5f5f5;
+    margin: 0;
+    padding: 0;
+}
+.container {
+    max-width: 500px;
+    margin: 40px auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+h1 { text-align: center; }
+label { display: block; margin-top: 15px; font-weight: bold; }
+input, select, button { width: 100%; padding: 10px; margin-top: 5px; font-size: 1em; border-radius: 5px; border: 1px solid #ccc; }
+button { cursor: pointer; background: #007bff; color: #fff; border: none; }
+button:hover { background: #0056b3; }
+.badge { display: inline-block; background: #ffc107; color: #000; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; margin-left: 5px; }
+.step { padding: 10px; margin-top: 10px; border-left: 4px solid #007bff; background: #f1f8ff; border-radius: 5px; }
+.step.fail { border-color: #dc3545; background: #f8d7da; }
+.step.pass { border-color: #28a745; background: #d4edda; }
+.result-card { padding: 15px; margin-top: 20px; border-radius: 8px; text-align: center; font-weight: bold; }
+.result-card.approved { background: #d4edda; color: #155724; }
+.result-card.declined { background: #f8d7da; color: #721c24; }
+#devPanel { display: none; margin-top: 20px; border: 1px dashed #aaa; padding: 10px; border-radius: 5px; background: #f9f9f9; }
+.show { display: block !important; }
+.small-note { font-size: 0.85em; color: #555; margin-top: 5px; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Educational Mock Payment Simulator</h1>
+<p class="small-note">Educational only — do NOT enter real card numbers or CVVs. Use only the provided test numbers.</p>
+<form id="paymentForm">
+    <label for="testCardSelect">Select Test Card <span class="badge">TEST MODE</span></label>
+    <select id="testCardSelect">
+        <option value="">-- None --</option>
+        <option value="4111111111111111">4111 1111 1111 1111</option>
+        <option value="4242424242424242">4242 4242 4242 4242</option>
+        <option value="4000056655665556">4000 0566 5566 5556</option>
+        <option value="4111111111111142">4111 1111 1111 1142 (invalid)</option>
+    </select>
+    
+    <label for="cardNumber">Card Number</label>
+    <input type="text" id="cardNumber" maxlength="19" placeholder="xxxx xxxx xxxx xxxx" autocomplete="off" required>
+
+    <label for="expiry">Expiry (MM/YY)</label>
+    <input type="text" id="expiry" maxlength="5" placeholder="MM/YY" required>
+
+    <label for="cvv">CVV</label>
+    <input type="text" id="cvv" maxlength="4" placeholder="123" required>
+
+    <label for="cardholder">Cardholder Name</label>
+    <input type="text" id="cardholder" placeholder="John Doe" required>
+
+    <label for="amount">Amount</label>
+    <input type="number" id="amount" placeholder="100.00" step="0.01" required>
+
+    <button type="submit">Pay (Simulate)</button>
+</form>
+
+<div id="steps"></div>
+<div id="result"></div>
+<button id="showLuhn" style="margin-top:15px;">Show Luhn Trace</button>
+<div id="luhnTrace" class="step" style="display:none;"></div>
+
+<label style="margin-top:20px;"><input type="checkbox" id="devToggle"> Show Developer Panel</label>
+<div id="devPanel">
+    <label for="forceOutcome">Force Outcome:</label>
+    <select id="forceOutcome">
+        <option value="">-- Normal Random --</option>
+        <option value="approved">Approved</option>
+        <option value="declined_insufficient">Declined - Insufficient Funds</option>
+        <option value="declined_suspicious">Declined - Suspicious</option>
+    </select>
+</div>
+
+<script>
+// --------------------- Utility Functions ---------------------
+function formatCardInput(value) {
+    return value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
+}
+
+function luhnValidate(num) {
+    let arr = (num + '').split('').reverse().map(x => parseInt(x));
+    let sum = 0;
+    let trace = [];
+    for (let i = 0; i < arr.length; i++) {
+        let val = arr[i];
+        if (i % 2 === 1) {
+            val *= 2;
+            if (val > 9) val -= 9;
+        }
+        sum += val;
+        trace.push(val);
+    }
+    return { valid: sum % 10 === 0, trace };
+}
+
+function simulateBankResponse(cardNum) {
+    // Check dev forced outcome
+    let forced = document.getElementById('forceOutcome').value;
+    if (forced) return forced;
+
+    // Otherwise random
+    let outcomes = ['approved','declined_insufficient','declined_suspicious'];
+    return outcomes[Math.floor(Math.random() * outcomes.length)];
+}
+
+function maskCard(num) {
+    let last4 = num.slice(-4);
+    return '**** **** **** ' + last4;
+}
+
+function renderResult(status) {
+    let resDiv = document.getElementById('result');
+    resDiv.innerHTML = '';
+    let div = document.createElement('div');
+    div.className = 'result-card';
+    if(status==='approved') {
+        div.classList.add('approved');
+        div.textContent = 'Transaction Approved! Auth Code: ' + Math.floor(Math.random()*900000+100000);
+    } else {
+        div.classList.add('declined');
+        if(status==='declined_insufficient') div.textContent = 'Declined - Insufficient Funds';
+        if(status==='declined_suspicious') div.textContent = 'Declined - Suspicious Activity';
+    }
+    resDiv.appendChild(div);
+}
+
+// --------------------- Event Handlers ---------------------
+let cardInput = document.getElementById('cardNumber');
+cardInput.addEventListener('input', e => {
+    let formatted = formatCardInput(e.target.value);
+    e.target.value = formatted;
+});
+
+let testSelect = document.getElementById('testCardSelect');
+testSelect.addEventListener('change', e => {
+    let val = e.target.value;
+    if(val){
+        cardInput.value = formatCardInput(val);
+        document.getElementById('cvv').value = '123';
+        document.getElementById('expiry').value = '12/34';
+    }
+});
+
+let devToggle = document.getElementById('devToggle');
+devToggle.addEventListener('change', e=>{
+    document.getElementById('devPanel').className = e.target.checked ? 'show' : '';
+});
+
+let showLuhnBtn = document.getElementById('showLuhn');
+showLuhnBtn.addEventListener('click', ()=>{
+    let num = cardInput.value.replace(/\s/g,'');
+    let result = luhnValidate(num);
+    let traceDiv = document.getElementById('luhnTrace');
+    traceDiv.innerHTML = 'Luhn Calculation Trace (masked): <br>' + result.trace.join(' + ') + ' = ' + result.trace.reduce((a,b)=>a+b,0);
+    traceDiv.style.display = 'block';
+});
+
+let form = document.getElementById('paymentForm');
+form.addEventListener('submit', e=>{
+    e.preventDefault();
+    let stepsDiv = document.getElementById('steps');
+    stepsDiv.innerHTML = '';
+
+    let cardNum = cardInput.value.replace(/\s/g,'');
+    let luhnRes = luhnValidate(cardNum);
+    let step1 = document.createElement('div');
+    step1.className = 'step ' + (luhnRes.valid ? 'pass':'fail');
+    step1.textContent = 'Luhn Check ('+maskCard(cardNum)+'): ' + (luhnRes.valid ? 'PASS':'FAIL');
+    stepsDiv.appendChild(step1);
+    if(!luhnRes.valid) return;
+
+    let expiry = document.getElementById('expiry').value;
+    let cvv = document.getElementById('cvv').value;
+    let step2 = document.createElement('div');
+    step2.className = 'step pass';
+    step2.textContent = 'Expiry & CVV format check: ' + (expiry.length===5 && cvv.length>=3 ? 'PASS':'FAIL');
+    stepsDiv.appendChild(step2);
+
+    let step3 = document.createElement('div');
+    step3.className = 'step';
+    step3.textContent = 'Fraud Checks:';
+    let fraudList = ['Geo mismatch','Unusual amount','High velocity'];
+    fraudList.forEach(f=>{
+        let div = document.createElement('div');
+        div.textContent = f + ': OK';
+        step3.appendChild(div);
+    });
+    stepsDiv.appendChild(step3);
+
+    let status = simulateBankResponse(cardNum);
+    renderResult(status);
+});
+</script>
+</div>
+</body>
+</html>
